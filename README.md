@@ -33,3 +33,7 @@ java -jar target/mission-control/mission-control.jar impact examples/account 'ur
 ```
 
 Read the [workspace and query contract](docs/impact.md), the [portable journey cases](src/test/resources/features/impact.feature) and the [capability inventory](docs/port.md). No MoonBit runtime, CI provider, hosted service, AI provider or software factory participates in either command.
+
+## Build the documentation
+
+Run `sbt laikaSite` from the repository root and open `target/docs/site/index.html`. Laika uses this page, the guides under `docs/`, and the linked Account examples.

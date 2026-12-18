@@ -5,6 +5,7 @@ ThisBuild / version := "0.1.0-SNAPSHOT"
 val kyoVersion = "1.0.0-RC7"
 
 lazy val root = project
+  .enablePlugins(LaikaPlugin)
   .in(file("."))
   .settings(
     name := "mission-control-scala",
@@ -51,4 +52,24 @@ stage := Def.uncached {
   IO.createDirectory(output / "lib")
   runtime.foreach(f => IO.copyFile(f, output / "lib" / f.getName))
   IO.copyFile(jar, output / "mission-control.jar")
+}
+
+Laika / target := baseDirectory.value / "target" / "docs"
+laikaExtensions ++= Seq(laika.format.Markdown.GitHubFlavor, laika.config.SyntaxHighlighting)
+
+// Preserve the relative links in docs/impact.md without copying the whole workspace.
+laikaInputs := {
+  import laika.ast.Path.Root
+  val base = baseDirectory.value
+  val assets = List(
+    "src/test/resources/features/impact.feature",
+    "examples/account/.mission-control/dictionary/terms.ttl",
+    "examples/account/.mission-control/impact/publishing.ttl"
+  )
+  val input = laika.io.model.InputTree[cats.effect.IO]
+    .addFile((base / "README.md").getAbsolutePath, Root / "README.md")
+    .addDirectory((base / "docs").getAbsolutePath, Root / "docs")
+  assets.foldLeft(input) { (tree, file) =>
+    tree.addFile((base / file).getAbsolutePath, laika.ast.Path.parse("/" + file))
+  }
 }
