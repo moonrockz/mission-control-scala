@@ -37,3 +37,9 @@ Read the [workspace and query contract](docs/impact.md), the [portable journey c
 ## Build the documentation
 
 Run `sbt laikaSite` from the repository root and open `target/docs/site/index.html`. Laika uses this page, the guides under `docs/`, and the linked Account examples.
+
+## Show interface changes in pull requests
+
+Changes to the terminal interface in `Main.scala` or `Render.scala`, site templates and web UI files trigger the check. Use a terminal screenshot for command help or report changes. Apply the `ui-change` label for a visible change outside the [configured paths](https://github.com/moonrockz/mission-control-scala/blob/main/.github/workflows/ui-screenshots.yaml).
+
+Embed a current screenshot under `## Screenshots` in the PR description. Use sample data, descriptive alt text and a short explanation. Show before and after when a comparison helps. The [Moonbase rule](https://github.com/moonrockz/moonbase/blob/53d1c1c04eca37fd7ab0b8fbc9d7a7d351ea9fb9/kb/standards/ui-screenshots.md) checks for an embedded image. Reviewers verify that it loads and shows the change.
