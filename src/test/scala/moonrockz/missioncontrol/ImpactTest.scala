@@ -16,7 +16,7 @@ class ImpactTest extends Test[Any]:
       val data = Files.createDirectories(dir.resolve(".mission-control/impact"))
       Files.writeString(
         data.resolve("test.ttl"),
-        """@prefix mc: <https://moonrockz.org/mission-control#> .
+        """@prefix mc: <https://moonrockz.github.io/mission-control#> .
         |@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
         |@prefix x: <urn:test:> .
         |""".stripMargin + turtle
@@ -28,6 +28,13 @@ class ImpactTest extends Test[Any]:
       }
 
   "Impact analysis" - {
+    "publishes the Moonrockz schema and dependency IRIs in the offline report" in {
+      val result = ujson.read(run("impact", "examples/account", "urn:demo:publish", "--json").text)
+      assert(result("schema").str == "https://moonrockz.github.io/schemas/mission-control/impact/1")
+      val paths = result("reports")(0)("dependents").arr.map(_("path")(0)("predicate").str)
+      assert(paths.toList == List.fill(2)("https://moonrockz.github.io/mission-control#depends-on"))
+    }
+
     "labels are ambiguous, IRIs are authoritative" in {
       val result = run("impact", "examples/account", "Account", "--json")
       assert(result.status == 2)
@@ -112,8 +119,8 @@ class ImpactTest extends Test[Any]:
           """
           @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
           <urn:test:uses> rdfs:subPropertyOf <urn:test:relies> .
-          <urn:test:relies> rdfs:subPropertyOf <https://moonrockz.org/mission-control#depends-on> .
-          <urn:test:c> <https://moonrockz.org/mission-control#unresolvedTerm> "Account" .
+          <urn:test:relies> rdfs:subPropertyOf <https://moonrockz.github.io/mission-control#depends-on> .
+          <urn:test:c> <https://moonrockz.github.io/mission-control#unresolvedTerm> "Account" .
         """
         )
         val result = ujson.read(run("impact", dir.toString, "A", "--json").text)

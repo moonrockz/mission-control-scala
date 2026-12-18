@@ -77,7 +77,7 @@ object Render:
       }
       .getOrElse(Null)
     Obj(
-      "schema" -> "urn:moonrockz:mission-control:impact:1",
+      "schema" -> "https://moonrockz.github.io/schemas/mission-control/impact/1",
       "baseline" -> c.baseline,
       "reports" -> Arr.from(results),
       "difference" -> diff,

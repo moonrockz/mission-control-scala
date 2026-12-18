@@ -3,7 +3,7 @@ type: PRD
 title: Access
 description: Who can read, draft, publish or see balances.
 owner: Example product owner
-artifact_kind: https://moonrockz.org/standards/mission-control/artifacts#prd
+artifact_kind: https://moonrockz.github.io/standards/mission-control/artifacts#prd
 outcome: Readers and authors keep access when publishing rules change.
 ---
 

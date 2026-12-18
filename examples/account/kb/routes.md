@@ -3,7 +3,7 @@ type: ERD
 title: Routes
 description: Two ways to publish.
 owner: Example publishing team
-artifact_kind: https://moonrockz.org/standards/mission-control/artifacts#erd
+artifact_kind: https://moonrockz.github.io/standards/mission-control/artifacts#erd
 verification: Attempt publication with an unverified identity through each route.
 ---
 

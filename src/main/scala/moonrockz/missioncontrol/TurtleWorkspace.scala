@@ -15,7 +15,7 @@ import scala.util.Using
 import scala.util.control.NonFatal
 
 object TurtleWorkspace:
-  private val ns = "https://moonrockz.org/mission-control#"
+  private val ns = "https://moonrockz.github.io/mission-control#"
   private val depends = ns + "depends-on"
   private val route = ns + "PublishingRoute"
   private val folders = Vector("dictionary", "impact")

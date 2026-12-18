@@ -1,12 +1,14 @@
 # Offline impact query
 
+Use `https://moonrockz.github.io/` for Moonrockz schemas, knowledge resources and IRIs. For workspaces created with the initial CLI, change the host of Moonrockz RDF identifiers to `moonrockz.github.io` while preserving paths and fragments. Migrate the dictionary, impact graph and artifact references together before comparing results. The updated reports use the HTTPS schema identifier below. Existing intrinsic identifiers such as `urn:mc:vocab#Account` keep their original identities.
+
 ## Inputs
 
 Place local Turtle files under `.mission-control/dictionary/` and `.mission-control/impact/` in a trusted workspace. The loader recursively reads files ending in `.ttl` and rejects symbolic links beneath those directories. Use stable IRIs for subjects. The CLI never resolves IRIs over the network. Each query loads the complete graph in memory.
 
 The [dictionary](../examples/account/.mission-control/dictionary/terms.ttl) and [publishing graph](../examples/account/.mission-control/impact/publishing.ttl) form a complete example. The publishing graph includes a local copy of the intrinsic Mission Control Account definition for the standalone JVM reader. The Markdown files describe the example to people. Changes to Markdown alone do not update the graph. The RDF projection must be maintained explicitly in this version.
 
-The following table uses `mc:` for `https://moonrockz.org/mission-control#`. The suite supplies `depends-on`. The extra fields below are experimental Scala inputs. They carry no authority to approve work.
+The following table uses `mc:` for `https://moonrockz.github.io/mission-control#`. The suite supplies `depends-on`. The extra fields below are experimental Scala inputs. They carry no authority to approve work.
 
 | Field | Interpretation |
 | --- | --- |
@@ -24,7 +26,7 @@ Subproperties of the dependency relation and subclasses of the route class inher
 
 ## Output
 
-`impact WORKSPACE ROOT` produces one report. `compare WORKSPACE FIRST SECOND` produces two against the same graph. Add `--json` for schema `urn:moonrockz:mission-control:impact:1`. The reports follow argument order.
+`impact WORKSPACE ROOT` produces one report. `compare WORKSPACE FIRST SECOND` produces two against the same graph. Add `--json` for schema `https://moonrockz.github.io/schemas/mission-control/impact/1`. The reports follow argument order.
 
 - `baseline` is a SHA-256 digest of the relative names and bytes of the input Turtle files, each prefixed by a four-byte big-endian length. The loader reads dictionary files first, then impact files, each in relative path order. It rejects a changed digest on a second read. This detects ordinary concurrent edits but cannot guarantee an atomic filesystem snapshot.
 - Each report has a root and one entry per reachable dependent. A breadth-first traversal chooses one shortest explanation, ordering competing edges by subject, predicate and file. Each JSON path runs from the queried prerequisite toward its dependents. Each step preserves the original subject, predicate, prerequisite and source file.
