@@ -14,6 +14,13 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 | Event history and workflows | Eventing JSONL 0.7.0 stores [local forecast history](planning.md#keep-the-original-forecast) with version checks on append | External evidence availability, saved decisions and delivery workflows |
 | Web, desktop and extensions | Deferred | Preserve user journeys, evaluate optional guest runtimes and verify permissions |
 
+## Proposed work
+
+Two designs are ready for discussion. [Compare the Harbor Desk pilot](harbor-desk-design.md)
+follows Maya's decision. [Live workspaces](live-workspaces.md) covers local
+observation and a gradual handoff between MoonBit and Scala. Neither design
+changes the capability inventory above.
+
 ## Verification limits
 
 - The Kyo tests cover requirement declarations, planned checks, revision-bound claims, graph traversal, input failures, ambiguity, evidence counts, stable comparison and forecast replay.
