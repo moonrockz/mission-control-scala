@@ -70,7 +70,18 @@ private object WorkspaceGraph:
           require(vs.size <= 1, s"${id.iri}: conflicting values for $predicate")
           vs.headOption
         def text(predicate: String) =
-          values(predicate).collect { case literal: Literal => literal.lexical }.sorted.headOption
+          val strings = rows.collect {
+            case Fact(_, p, literal: Literal, source) if p == predicate => literal -> source
+          }
+          strings.groupBy(_._1.language.getOrElse("").toLowerCase(java.util.Locale.ROOT)).foreach {
+            (language, entries) =>
+              val sources = entries.map(_._2).distinct.sorted
+              require(
+                sources.size <= 1 || entries.map(_._1.lexical).distinct.size <= 1,
+                s"${id.iri}: conflicting $predicate ($language) in ${sources.mkString(", ")}"
+              )
+          }
+          strings.map(_._1.lexical).sorted.headOption
         val label =
           text(skos + "prefLabel").orElse(text(rdfs + "label")).getOrElse(id.iri)
         val roleSources = Role.values.toVector.flatMap { role =>

@@ -96,14 +96,14 @@ private object ForecastHistory:
     else entries.map(_.text(selected.isDefined)).mkString("\n")
 
   def save(
-      root: Path,
+      root: WorkspaceSources,
       directory: Path,
       prior: Vector[Plan],
       plan: Plan,
       json: Boolean
   ): Either[Problem, String] < Sync =
     ForecastStore
-      .append(directory, root, prior.size, plan)
+      .append(directory, root.root, prior.size, plan, root.selected.map(_.path))
       .map(_.map(_ => render(prior :+ plan, Some(prior.size + 1), json)))
 
   def show(
@@ -126,7 +126,7 @@ private object ForecastHistory:
       .toRight(Problem(s"Choose a saved version from 1 to $count"))
 
   /** Evaluate the saved inputs without writing. Only reassess may append this result. */
-  def preview(root: Path, saved: Plan): Either[Problem, Plan] < Sync =
+  def preview(root: WorkspaceSources, saved: Plan): Either[Problem, Plan] < Sync =
     WorkspaceReader
       .read(root)
       .map(_.flatMap { workspace =>
@@ -138,7 +138,8 @@ private object ForecastHistory:
             case NonFatal(e) => Left(Problem("Cannot reassess saved scenarios. " + e.getMessage))
       })
 
-  def reassess(root: Path, directory: Path, json: Boolean): Either[Problem, String] < Sync =
+  def reassess(root: WorkspaceSources, directory: Path, json: Boolean): Either[Problem, String] <
+    Sync =
     ForecastStore.load(directory).map {
       case Left(problem) => Left(problem)
       case Right(prior)  =>

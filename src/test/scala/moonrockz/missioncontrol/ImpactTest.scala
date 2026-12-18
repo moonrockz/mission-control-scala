@@ -28,6 +28,51 @@ class ImpactTest extends Test[Any]:
       }
 
   "Impact analysis" - {
+    "read named dictionaries alone and resolve shared IRIs across files" in {
+      workspace("x:b mc:depends-on x:a .") { root =>
+        val shared = Files.createDirectory(root.resolve("shared"))
+        val more = Files.createDirectory(root.resolve("more"))
+        val label = "<http://www.w3.org/2004/02/skos/core#prefLabel>"
+        Files.writeString(shared.resolve("terms.ttl"), s"""<urn:test:a> $label "Alpha"@en .""")
+        Files.writeString(more.resolve("terms.ttl"), s"""<urn:test:a> $label "Alfa"@es .""")
+        def query = run(
+          "impact",
+          root.toString,
+          "urn:test:a",
+          "--dictionary",
+          s"team=$shared",
+          "--dictionary",
+          s"suite=$more",
+          "--json"
+        )
+        val report = ujson.read(query.text)("reports")(0)
+        assert(report("dependents")(0)("id").str == "urn:test:b")
+        Files.writeString(more.resolve("terms.ttl"), s"""<urn:test:a> $label "Other"@en .""")
+        val conflict = query
+        assert(
+          conflict.status == 1 && conflict.text.contains("sources/team/") && conflict.text.contains(
+            "sources/suite/"
+          )
+        )
+      }
+    }
+    "reject duplicate, invalid, missing, empty, overlapping and linked folders" in {
+      workspace("x:a rdfs:label \"A\" .") { root =>
+        def query(options: String*) = run((List("impact", root.toString, "A") ++ options)*)
+        val dict = Files.createDirectory(root.resolve("shared"))
+        assert(query("--dictionary", s"a=$dict", "--dictionary", s"a=$dict").status == 2)
+        assert(query("--kb", s"../a=$dict").status == 2)
+        assert(query("--kb").status == 2)
+        assert(query("--dictionary", s"a=$dict/missing").status == 1)
+        assert(query("--dictionary", s"a=$dict").status == 1)
+        Files.writeString(dict.resolve("terms.ttl"), "<urn:test:c> <urn:test:p> <urn:test:d> .")
+        assert(query("--dictionary", s"a=$dict", "--dictionary", s"b=$dict").status == 1)
+        val link = Files.createSymbolicLink(root.resolve("link"), dict)
+        assert(query("--dictionary", s"a=$link").status == 1)
+        Files.createSymbolicLink(dict.resolve("linked.ttl"), dict.resolve("terms.ttl"))
+        assert(query("--dictionary", s"a=$dict").text.contains("symbolic link"))
+      }
+    }
     "publishes the Moonrockz schema and dependency IRIs in the offline report" in {
       val result = ujson.read(run("impact", "examples/account", "urn:demo:publish", "--json").text)
       assert(result("schema").str == "https://moonrockz.github.io/schemas/mission-control/impact/1")

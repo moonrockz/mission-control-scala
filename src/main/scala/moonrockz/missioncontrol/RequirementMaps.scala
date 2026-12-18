@@ -127,7 +127,12 @@ private object RequirementMaps:
         ) ++ doc.fields.get("limits").map(v => Triple(id, iri(ns + "limits"), Literal.text(v)))
       case _ => throw IllegalArgumentException(s"Unsupported relationship $relation")
 
-  private def endpoint(map: Document, cell: Node, docs: Map[String, Document]): Endpoint =
+  private def endpoint(
+      map: Document,
+      cell: Node,
+      docs: Map[String, Document],
+      folder: String
+  ): Endpoint =
     val link = children(cell) match
       case Vector(link: Link) if text(link).nonEmpty => link
       case _                                         =>
@@ -141,14 +146,21 @@ private object RequirementMaps:
     )
     // Only look up previously captured documents. No filesystem reads or network requests.
     val resolved = URI.create(document(map.path).value).resolve(ref)
-    require(resolved.getPath.startsWith(workspaceBase.getPath + "kb/"), s"Outside kb/: $ref")
+    require(
+      resolved.getPath.startsWith(workspaceBase.getPath + folder + "/"),
+      s"Outside $folder/: $ref"
+    )
     val path = resolved.getPath.stripPrefix(workspaceBase.getPath)
     val doc = docs.getOrElse(path, throw IllegalArgumentException(s"Missing local document: $ref"))
     Endpoint(doc, text(link))
 
   final case class Projection(graphs: Map[String, Graph], inputs: Set[String])
 
-  def read(files: Map[String, Array[Byte]], graphs: Map[String, Graph]): Projection =
+  def read(
+      files: Map[String, Array[Byte]],
+      dictionaries: Map[String, Graph],
+      folder: String
+  ): Projection =
     val docs = files.toVector
       .sortBy(_._1)
       .map { (path, bytes) =>
@@ -156,12 +168,7 @@ private object RequirementMaps:
         catch case NonFatal(e) => throw IllegalArgumentException(s"$path: ${e.getMessage}", e)
       }
       .toMap
-    val dictionary = Graph(
-      graphs.iterator
-        .filter(_._1.startsWith(".mission-control/dictionary/"))
-        .flatMap(_._2.triples)
-        .toSet
-    )
+    val dictionary = Graph(dictionaries.valuesIterator.flatMap(_.triples).toSet)
     val query = TripleQuery.inMemory(dictionary)
     val parents = relations
       .flatMap { relation =>
@@ -194,9 +201,9 @@ private object RequirementMaps:
         val triples = entries.zipWithIndex.flatMap { (cells, index) =>
           try
             require(cells.size == 3, "Expected three relationship cells")
-            val from = endpoint(map, cells.head, docs)
+            val from = endpoint(map, cells.head, docs, folder)
             val relation = text(cells(1))
-            val to = endpoint(map, cells.last, docs)
+            val to = endpoint(map, cells.last, docs, folder)
             val predicate = iri(ns + relation)
             require(properties.contains(predicate), s"Undeclared dictionary property: $relation")
             require(from.id != to.id, s"Self-reference: ${from.label}")

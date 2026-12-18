@@ -94,6 +94,59 @@ class RequirementMapTest extends Test[Any]:
       }
 
   "Requirement maps" - {
+    "combine independent checkouts with stable paths, baselines and scoped Markdown links" in {
+      workspace { root =>
+        val project = Files.createDirectory(root.resolve("project"))
+        val dictionary = root.resolve(".mission-control/dictionary")
+        val kb = root.resolve("kb")
+        def query(options: String*) =
+          Sync.Unsafe.evalOrThrow(
+            Main.execute(List("impact", project.toString, "product-3") ++ options :+ "--json")
+          )
+        val original = report(root)
+        val local = query("--kb", s"local=$kb", "--dictionary", s"local=$dictionary")
+        assert(local.status == 0 && ujson.read(local.text) == original)
+        val first = query("--kb", s"suite=$kb", "--dictionary", s"terms=$dictionary")
+        assert(first.status == 0)
+        val data = ujson.read(first.text)
+        assert(data("reports")(0)("dependents")(0)("source").str == "sources/suite/kb/eng.md")
+        val moved = Files.move(kb, root.resolve("shared docs"))
+        val second = query("--dictionary", s"terms=$dictionary", "--kb", s"suite=$moved")
+        assert(second == first)
+        Files.writeString(
+          moved.resolve("prd.md"),
+          "\nChange",
+          java.nio.file.StandardOpenOption.APPEND
+        )
+        val edited = query("--dictionary", s"terms=$dictionary", "--kb", s"suite=$moved")
+        assert(ujson.read(edited.text)("baseline") != data("baseline"))
+        assert(query("--kb", s"suite=$moved").text.contains("Undeclared dictionary property"))
+      }
+    }
+    "isolate identical document names and prevent a map from borrowing missing endpoints" in {
+      workspace { root =>
+        val other = Files.createDirectory(root.resolve("other"))
+        Using.resource(Files.list(root.resolve("kb"))) { files =>
+          files.iterator.asScala.foreach(file => Files.copy(file, other.resolve(file.getFileName)))
+        }
+        def query = Sync.Unsafe.evalOrThrow(
+          Main.execute(
+            List("impact", root.toString, "product-3", "--kb", s"other=$other", "--json")
+          )
+        )
+        val result = query
+        assert(result.status == 2)
+        val ids = ujson.read(result.text)("candidates").arr.map(_("id").str)
+        assert(ids.size == 2 && ids.exists(_.contains("/sources/other/kb/")))
+        Files.delete(other.resolve("prd.md"))
+        assert(query.text.contains("Missing local document"))
+        Files.writeString(
+          other.resolve("map.md"),
+          Files.readString(other.resolve("map.md")).replace("(prd.md)", "(../../../kb/prd.md)")
+        )
+        assert(query.text.contains("Outside sources/other/kb/"))
+      }
+    }
     "trace typed links through the shared dataset without inventing observations" in {
       workspace { root =>
         val before = Files.readString(root.resolve("kb/map.md"))

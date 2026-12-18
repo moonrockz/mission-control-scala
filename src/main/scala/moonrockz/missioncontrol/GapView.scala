@@ -124,7 +124,7 @@ private object GapView:
       directory: Path,
       version: String,
       id: Id,
-      root: Option[Path],
+      root: Option[WorkspaceSources],
       compare: Boolean,
       json: Boolean
   ): Either[Problem, String] < Sync =

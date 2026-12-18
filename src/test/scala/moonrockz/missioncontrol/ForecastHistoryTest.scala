@@ -55,6 +55,32 @@ class ForecastHistoryTest extends Test[Any]:
       }
 
   "Inspect a saved gap" - {
+    "use shared sources for previews and reassessment while keeping history outside them" in {
+      fixture { f =>
+        val shared =
+          Files.move(f.root.resolve(".mission-control/dictionary"), f.home.resolve("external"))
+        val arg = s"local=$shared"
+        def saveTo(path: Path) = f.cmd(
+          "save",
+          f.root.toString,
+          f.left.toString,
+          f.right.toString,
+          path.toString,
+          "--dictionary",
+          arg
+        )
+        val bad = shared.resolve("saved")
+        assert(saveTo(bad).status == 1 && Files.notExists(bad))
+        assert(saveTo(f.store).status == 0)
+        def reassess = f.cmd("reassess", f.root.toString, f.store.toString, "--dictionary", arg)
+        assert(reassess.status == 0 && f.reopen(2).status != 0)
+        Files.writeString(shared.resolve("more.ttl"), "<urn:test:c> <urn:test:p> <urn:test:d> .")
+        val gap = f.gap("--workspace", f.root.toString, "--compare", "--dictionary", arg)
+        assert(gap.render().contains("reassess"))
+        assert(reassess.status == 0 && f.reopen(2).status == 0)
+        assert(f.cmd("reopen", f.store.toString, "--dictionary", arg).status == 2)
+      }
+    }
     "show every role and its exact sources, keeping multiple people and repeated declarations" in {
       fixture { f =>
         val extra = f.root.resolve(".mission-control/impact/extra.ttl")

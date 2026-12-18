@@ -131,16 +131,23 @@ private object ForecastStore:
       plans
   }
 
-  def append(directory: Path, workspace: Path, previous: Int, plan: Plan): Either[Problem, Unit] <
-    Sync = run {
+  def append(
+      directory: Path,
+      workspace: Path,
+      previous: Int,
+      plan: Plan,
+      additional: Vector[Path] = Vector.empty
+  ): Either[Problem, Unit] < Sync = run {
     val path = directory.toAbsolutePath
     val dir = if previous == 0 then path.getParent.toRealPath().resolve(path.getFileName)
     else path.toRealPath()
-    val source = workspace.toRealPath()
-    require(
-      !dir.startsWith(source) && !source.startsWith(dir),
-      "Choose a history directory outside the workspace"
-    )
+    (workspace +: additional).foreach { input =>
+      val source = input.toRealPath()
+      require(
+        !dir.startsWith(source) && !source.startsWith(dir),
+        "Choose a history directory outside the workspace"
+      )
+    }
     val cfg = config(dir)
     val expected = if previous == 0 then ExpectedVersion.NoStream
     else ExpectedVersion.Exact(parsed(StreamVersion.parse(previous.toLong)))

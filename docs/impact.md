@@ -26,6 +26,57 @@ The following table uses `mc:` for `https://moonrockz.github.io/mission-control#
 
 Subproperties of the dependency relation and subclasses of the route class inherit their behavior transitively. Other RDF reasoning is outside this reader. A dangling dependency or a declared unresolved term is a workspace gap. Absent edges cannot be inferred.
 
+## Use folders from other checkouts
+
+Keep the default layout for a single project. If another team owns the
+terms or requirements, point the CLI at its local checkout. You can
+include either kind of folder independently, or both. No copying or
+symbolic links are needed.
+
+From the repository root with the suite checked out next door, try a
+suite query while Harbor Desk is the active workspace.
+
+```sh
+java -jar target/mission-control/mission-control.jar impact examples/harbor-desk impact-3 \
+  --dictionary suite=../mission-control-suite/.mission-control/dictionary \
+  --kb suite=../mission-control-suite/kb
+```
+
+Look for `impact-eng-3` and `impact-eng-4`. Add `--json` last to see
+the map under `sources/suite/kb/requirements/`. The suite dictionary
+declares the relationships used by that map. Loading both examples
+creates no relationship between Jo's chat and those requirements.
+
+### Choose a folder
+
+- Add `--dictionary NAME=DIR` for Turtle files or `--kb NAME=DIR` for
+  Markdown. Relative paths start at the working directory. Quote the
+  entire `NAME=DIR` argument for paths containing spaces.
+- Use `local` to replace one default, for example `--kb local=../product/docs`.
+  Any other name adds a folder. Start with a lowercase letter and use
+  lowercase letters, digits and hyphens. Each name can identify one
+  dictionary and one knowledge base.
+- Keep folders separate. A missing or empty selection, overlapping folders,
+  or a symbolic link at or below a selected folder stops the query.
+  Choose trusted sources. All selected Turtle files contribute to the graph.
+- Put selections after positional arguments and any `gap --workspace`
+  and `--compare` options, before `--json`. Repeat the selections for each
+  query, including `reassess`. Keep history outside all input folders.
+  `reopen` and `history` only read saved results.
+
+### Keep references stable
+
+Use the same name when a checkout moves. The baseline uses logical
+paths and contributing file contents. Changing the order of the options
+or moving the checkout preserves it. Renaming a source changes its logical
+paths. Unmapped prose alone has no effect on the baseline.
+
+Each knowledge base resolves map links inside its own folder. Matching
+filenames in different bases stay separate. Dictionaries share RDF
+identifiers across folders. When two files supply conflicting preferred
+labels or definitions for one IRI in the same language, the query reports
+the conflict. For the same label on different IRIs, select a listed IRI.
+
 ## Read a requirement map
 
 The CLI scans UTF-8 Markdown under `kb/` for YAML front matter with

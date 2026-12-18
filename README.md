@@ -38,6 +38,11 @@ through the [chat dependencies](examples/harbor-desk/.mission-control/impact/liv
 Only the human agent reaches the promise. The CLI traces these links.
 The times come from the story. The CLI reads no chat logs and runs no bot.
 
+If your dictionary or knowledge base lives elsewhere, [select folders from
+other checkouts](docs/impact.md#use-folders-from-other-checkouts). You can
+keep the support team's terms and the suite's requirements in their own
+repositories.
+
 ## Account regression example
 
 Keep using this separate workspace to explore publishing rules and saved forecasts.
