@@ -31,6 +31,7 @@ lazy val root = project
     excludeDependencies += ExclusionRule(organization = "org.openjdk.jmh"),
     libraryDependencies ++= Seq(
       "io.getkyo" %% "kyo-core" % kyoVersion,
+      "io.getkyo" %% "kyo-case-app" % kyoVersion,
       "io.github.moonrockz" %% "eventing-jsonl" % "0.7.0",
       "org.snakeyaml" % "snakeyaml-engine" % "2.10",
       "org.commonmark" % "commonmark-ext-gfm-tables" % "0.26.0",

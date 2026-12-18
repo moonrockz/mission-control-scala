@@ -1,100 +1,305 @@
 package moonrockz.missioncontrol
 
+import caseapp.*
+import caseapp.core.Error as CaseAppError
+import caseapp.core.RemainingArgs
+import caseapp.core.app.{Command, CommandsEntryPoint}
+import caseapp.core.help.Help
+import caseapp.core.parser.Parser
 import java.nio.file.{InvalidPathException, Path}
-import kyo.{<, AllowUnsafe, Sync}
+import kyo.{<, Console, KyoCommand, Sync}
 
-object Main:
-  private val usage = """mission-control impact WORKSPACE CONCEPT [--json]
-                        |mission-control compare WORKSPACE FIRST SECOND [--json]
-                        |mission-control plan WORKSPACE FIRST.yaml SECOND.yaml [--json]
-                        |mission-control save WORKSPACE FIRST.yaml SECOND.yaml STORE [--json]
-                        |mission-control reopen STORE [VERSION] [--json]
-                        |mission-control gap STORE VERSION CHECK_IRI [--workspace WORKSPACE] [--compare] [--json]
-                        |mission-control history STORE [--json]
-                        |mission-control reassess WORKSPACE STORE [--json]
-                        |For workspace commands, append [--dictionary NAME=DIR] [--kb NAME=DIR] before --json.
-                        |Repeat for more folders. Use local to replace a default. Paths start at the working directory.
-                        |Only save and reassess write history. Choose a new directory outside the workspace and its sources.""".stripMargin
+final case class SharedOptions(
+    @HelpMessage("Emit machine-readable JSON output")
+    json: Boolean = false
+)
+
+final case class SourceOptions(
+    @ValueDescription("NAME=DIR")
+    @HelpMessage("Add a local data dictionary folder, or use local=DIR to replace the default")
+    dictionary: List[NamedPath] = Nil,
+    @ValueDescription("NAME=DIR")
+    @HelpMessage("Add a local knowledge base folder, or use local=DIR to replace the default")
+    kb: List[NamedPath] = Nil,
+    @Recurse
+    shared: SharedOptions = SharedOptions()
+)
+
+final case class GapOptions(
+    @ValueDescription("WORKSPACE")
+    @HelpMessage("Preview the saved gap against a live workspace without writing history")
+    workspace: Option[String] = None,
+    @HelpMessage("Include the full saved comparison alongside the selected gap")
+    compare: Boolean = false,
+    @Recurse
+    sources: SourceOptions = SourceOptions()
+)
+
+object Main extends CommandsEntryPoint:
 
   final case class Output(status: Int, text: String)
 
-  def execute(args: List[String]): Output < Sync =
-    val json = args.lastOption.contains("--json")
-    val raw = if json then args.dropRight(1) else args
-    def error(problem: Problem, code: Int) =
-      Output(code, if json then Render.errorJson(problem) else Render.errorText(problem))
-    def history(action: => Either[Problem, String] < Sync): Output < Sync =
-      try action.map(_.fold(error(_, 1), Output(0, _)))
-      catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
-    val (command, selected) =
-      try WorkspaceSources.split(raw)
-      catch case e: IllegalArgumentException => return error(Problem(e.getMessage), 2)
-    def workspace(folder: String) = WorkspaceSources(Path.of(folder), selected)
-    if selected.nonEmpty && (command.headOption.exists(Set("history", "reopen", "--help")) ||
-        (command.headOption.contains("gap") && !command.drop(4).contains("--workspace")))
-    then return error(Problem("Source folders require a workspace"), 2)
-    command match
-      case List("--help")                                    => Output(0, usage)
-      case "gap" :: directory :: version :: check :: options =>
-        val compare = options.lastOption.contains("--compare")
-        val gapOptions = if compare then options.dropRight(1) else options
-        gapOptions match
-          case Nil =>
-            history(GapView.inspect(Path.of(directory), version, Id(check), None, compare, json))
-          case List("--workspace", root) =>
-            history(
-              GapView.inspect(
-                Path.of(directory),
-                version,
-                Id(check),
-                Some(workspace(root)),
-                compare,
-                json
-              )
-            )
-          case _ => error(Problem(usage), 2)
-      case List("history", directory) =>
-        history(ForecastHistory.show(Path.of(directory), false, None, json))
-      case "reopen" :: directory :: version if version.size <= 1 =>
-        history(ForecastHistory.show(Path.of(directory), true, version.headOption, json))
-      case List("reassess", folder, directory) =>
-        history(ForecastHistory.reassess(workspace(folder), Path.of(directory), json))
-      case List("save", folder, first, second, directory) =>
-        history {
-          val root = workspace(folder)
-          val store = Path.of(directory)
-          ScenarioReader.compare(Path.of(first), Path.of(second))(WorkspaceReader.read(root)).map {
-            case Left(problem) => Left(problem)
-            case Right(plan)   => ForecastHistory.save(root, store, Vector.empty, plan, json)
-          }
-        }
-      case List("plan", folder, first, second) =>
-        try
-          val root = workspace(folder)
-          ScenarioReader.compare(Path.of(first), Path.of(second))(WorkspaceReader.read(root)).map {
-            case Left(problem) => error(problem, 1)
-            case Right(plan)   =>
-              Output(0, if json then PlanRender.json(plan) else PlanRender.text(plan))
-          }
-        catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
-      case name :: folder :: terms
-          if (name == "impact" && terms.size == 1) || (name == "compare" && terms.size == 2) =>
-        try
-          WorkspaceReader.read(workspace(folder)).map {
-            case Left(problem)    => error(problem, 1)
-            case Right(workspace) =>
-              workspace.compare(terms.toVector) match
-                case Left(problem)     => error(problem, 2)
-                case Right(comparison) =>
-                  Output(0, if json then Render.json(comparison) else Render.text(comparison))
-          }
-        catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
-      case _ => error(Problem(usage), 2)
+  override def progName: String = "mission-control"
 
-  def main(args: Array[String]): Unit =
-    import AllowUnsafe.embrace.danger
-    val result = Sync.Unsafe.evalOrThrow(execute(args.toList))
-    if result.status == 0 then println(result.text)
-    else
-      System.err.println(result.text)
-      sys.exit(result.status)
+  override def description: String =
+    "Trace explicit dependencies and compare requirement scenarios offline."
+
+  override def main(args: Array[String]): Unit =
+    if args.isEmpty then
+      System.err.println(help.help())
+      sys.exit(2)
+    else super.main(args)
+
+  override def exit(code: Int): Nothing =
+    sys.exit(if code == 1 then 2 else code)
+
+  private def errorOutput(problem: Problem, code: Int, json: Boolean): Output =
+    Output(code, if json then Render.errorJson(problem) else Render.errorText(problem))
+
+  private def runHistory(
+      json: Boolean,
+      action: => Either[Problem, String] < Sync
+  ): Output < Sync =
+    try action.map(_.fold(errorOutput(_, 1, json), Output(0, _)))
+    catch case e: InvalidPathException => errorOutput(Problem(e.getMessage), 2, json)
+
+  private def resolveWorkspace(
+      folder: String,
+      sources: SourceOptions
+  ): Either[Problem, WorkspaceSources] =
+    try WorkspaceSources.fromSelections(Path.of(folder), sources.dictionary, sources.kb)
+    catch case e: InvalidPathException => Left(Problem(e.getMessage))
+
+  sealed abstract class MissionCommand[T](using parser: Parser[T], baseHelp: Help[T])
+      extends KyoCommand[T]:
+    def argsSummary: String
+    def executeParsed(options: T, remaining: RemainingArgs): Output < Sync
+
+    override def help: Help[T] =
+      super.help.copy(argsNameOption = Some(argsSummary))
+
+    override lazy val finalHelp: Help[?] =
+      help.withHelp
+
+    override def error(message: CaseAppError): Nothing =
+      System.err.println(message.message)
+      this.exit(2)
+
+    def executeArgs(args: List[String]): Output < Sync =
+      if args.contains("--help") || args.contains("-h") then Output(0, help.help)
+      else
+        val wantsJson = args.contains("--json")
+        parser.detailedParse(args) match
+          case Left(err) =>
+            errorOutput(Problem(err.message), 2, wantsJson)
+          case Right((options, remaining)) =>
+            executeParsed(options, remaining)
+
+    run { (options, remaining) =>
+      executeParsed(options, remaining).map { result =>
+        if result.status == 0 then Console.printLine(result.text)
+        else
+          Console.printLineErr(result.text).andThen {
+            Sync.defer(this.exit(result.status))
+          }
+      }
+    }
+
+  object Impact extends MissionCommand[SourceOptions]:
+    override def name: String = "impact"
+    def argsSummary: String = "WORKSPACE CONCEPT"
+
+    def executeParsed(options: SourceOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.shared.json
+      remaining.all.toList match
+        case List(folder, concept) =>
+          resolveWorkspace(folder, options) match
+            case Left(problem) => errorOutput(problem, 2, json)
+            case Right(ws) =>
+              WorkspaceReader.read(ws).map {
+                case Left(problem) => errorOutput(problem, 1, json)
+                case Right(workspace) =>
+                  workspace.compare(Vector(concept)) match
+                    case Left(problem) => errorOutput(problem, 2, json)
+                    case Right(comparison) =>
+                      Output(0, if json then Render.json(comparison) else Render.text(comparison))
+              }
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  object Compare extends MissionCommand[SourceOptions]:
+    override def name: String = "compare"
+    def argsSummary: String = "WORKSPACE FIRST SECOND"
+
+    def executeParsed(options: SourceOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.shared.json
+      remaining.all.toList match
+        case List(folder, first, second) =>
+          resolveWorkspace(folder, options) match
+            case Left(problem) => errorOutput(problem, 2, json)
+            case Right(ws) =>
+              WorkspaceReader.read(ws).map {
+                case Left(problem) => errorOutput(problem, 1, json)
+                case Right(workspace) =>
+                  workspace.compare(Vector(first, second)) match
+                    case Left(problem) => errorOutput(problem, 2, json)
+                    case Right(comparison) =>
+                      Output(0, if json then Render.json(comparison) else Render.text(comparison))
+              }
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  object Plan extends MissionCommand[SourceOptions]:
+    override def name: String = "plan"
+    def argsSummary: String = "WORKSPACE FIRST.yaml SECOND.yaml"
+
+    def executeParsed(options: SourceOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.shared.json
+      remaining.all.toList match
+        case List(folder, first, second) =>
+          resolveWorkspace(folder, options) match
+            case Left(problem) => errorOutput(problem, 2, json)
+            case Right(ws) =>
+              try
+                ScenarioReader
+                  .compare(Path.of(first), Path.of(second))(WorkspaceReader.read(ws))
+                  .map {
+                    case Left(problem) => errorOutput(problem, 1, json)
+                    case Right(plan) =>
+                      Output(0, if json then PlanRender.json(plan) else PlanRender.text(plan))
+                  }
+              catch case e: InvalidPathException => errorOutput(Problem(e.getMessage), 2, json)
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  object Save extends MissionCommand[SourceOptions]:
+    override def name: String = "save"
+    def argsSummary: String = "WORKSPACE FIRST.yaml SECOND.yaml STORE"
+
+    def executeParsed(options: SourceOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.shared.json
+      remaining.all.toList match
+        case List(folder, first, second, directory) =>
+          resolveWorkspace(folder, options) match
+            case Left(problem) => errorOutput(problem, 2, json)
+            case Right(ws) =>
+              runHistory(
+                json, {
+                  val store = Path.of(directory)
+                  ScenarioReader
+                    .compare(Path.of(first), Path.of(second))(WorkspaceReader.read(ws))
+                    .map {
+                      case Left(problem) => Left(problem)
+                      case Right(plan) => ForecastHistory.save(ws, store, Vector.empty, plan, json)
+                    }
+                }
+              )
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  object Reopen extends MissionCommand[SharedOptions]:
+    override def name: String = "reopen"
+    def argsSummary: String = "STORE [VERSION]"
+
+    def executeParsed(options: SharedOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.json
+      remaining.all.toList match
+        case directory :: version if version.size <= 1 =>
+          runHistory(json, ForecastHistory.show(Path.of(directory), true, version.headOption, json))
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  object Gap extends MissionCommand[GapOptions]:
+    override def name: String = "gap"
+    def argsSummary: String = "STORE VERSION CHECK_IRI"
+
+    def executeParsed(options: GapOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.sources.shared.json
+      val hasSources = options.sources.dictionary.nonEmpty || options.sources.kb.nonEmpty
+      if hasSources && options.workspace.isEmpty then
+        errorOutput(Problem("Source folders require a workspace"), 2, json)
+      else
+        remaining.all.toList match
+          case List(directory, version, check) =>
+            options.workspace match
+              case None =>
+                runHistory(
+                  json,
+                  GapView.inspect(
+                    Path.of(directory),
+                    version,
+                    Id(check),
+                    None,
+                    options.compare,
+                    json
+                  )
+                )
+              case Some(root) =>
+                resolveWorkspace(root, options.sources) match
+                  case Left(problem) => errorOutput(problem, 2, json)
+                  case Right(ws) =>
+                    runHistory(
+                      json,
+                      GapView.inspect(
+                        Path.of(directory),
+                        version,
+                        Id(check),
+                        Some(ws),
+                        options.compare,
+                        json
+                      )
+                    )
+          case _ =>
+            errorOutput(Problem(help.usage), 2, json)
+
+  object History extends MissionCommand[SharedOptions]:
+    override def name: String = "history"
+    def argsSummary: String = "STORE"
+
+    def executeParsed(options: SharedOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.json
+      remaining.all.toList match
+        case List(directory) =>
+          runHistory(json, ForecastHistory.show(Path.of(directory), false, None, json))
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  object Reassess extends MissionCommand[SourceOptions]:
+    override def name: String = "reassess"
+    def argsSummary: String = "WORKSPACE STORE"
+
+    def executeParsed(options: SourceOptions, remaining: RemainingArgs): Output < Sync =
+      val json = options.shared.json
+      remaining.all.toList match
+        case List(folder, directory) =>
+          resolveWorkspace(folder, options) match
+            case Left(problem) => errorOutput(problem, 2, json)
+            case Right(ws) =>
+              runHistory(json, ForecastHistory.reassess(ws, Path.of(directory), json))
+        case _ =>
+          errorOutput(Problem(help.usage), 2, json)
+
+  private val missionCommands: Seq[MissionCommand[?]] =
+    Seq(Impact, Compare, Plan, Save, Reopen, Gap, History, Reassess)
+
+  def commands: Seq[Command[?]] = missionCommands
+
+  def execute(args: List[String]): Output < Sync =
+    args match
+      case Nil =>
+        Output(2, help.help())
+      case List("--help") | List("-h") | List("--usage") | List("help") =>
+        Output(0, help.help())
+      case List("help", cmdName) =>
+        missionCommands.find(_.names.contains(List(cmdName))) match
+          case Some(cmd) => Output(0, cmd.help.help)
+          case None => errorOutput(Problem(s"Unknown command: $cmdName"), 2, json = false)
+      case cmdName :: rest =>
+        missionCommands.find(_.names.contains(List(cmdName))) match
+          case Some(cmd) => cmd.executeArgs(rest)
+          case None =>
+            errorOutput(
+              Problem(s"Unknown command: $cmdName\n${help.help()}"),
+              2,
+              json = args.contains("--json")
+            )

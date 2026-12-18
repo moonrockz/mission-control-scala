@@ -192,5 +192,43 @@ class ImpactTest extends Test[Any]:
       assert(run().status == 2)
       assert(run("impact", "examples/account", "unknown").status == 2)
       assert(run("impact", "missing-workspace", "Account").status == 1)
+      assert(run("unknown-command").status == 2)
+      assert(run("impact", "--unknown-flag", "examples/account", "Account").status == 2)
+    }
+
+    "case-app supports flexible option order and command help" in {
+      val topHelp = run("--help")
+      assert(topHelp.status == 0 && topHelp.text.contains("impact") && topHelp.text.contains("gap"))
+      val cmdHelp = run("impact", "--help")
+      assert(
+        cmdHelp.status == 0 &&
+          cmdHelp.text.contains("--dictionary") &&
+          cmdHelp.text.contains("--kb") &&
+          cmdHelp.text.contains("--json")
+      )
+      val reordered = run("--json", "examples/harbor-desk", "First human reply time")
+      assert(reordered.status == 2)
+      val flagsFirst = run("impact", "--json", "examples/harbor-desk", "First human reply time")
+      assert(flagsFirst.status == 0)
+      assert(
+        ujson.read(flagsFirst.text)("reports")(0)("root")("label").str == "First human reply time"
+      )
+      workspace("x:b mc:depends-on x:a .") { root =>
+        val dict = Files.createDirectory(root.resolve("shared"))
+        Files.writeString(
+          dict.resolve("terms.ttl"),
+          """<urn:test:a> <http://www.w3.org/2004/02/skos/core#prefLabel> "Alpha"@en ."""
+        )
+        val mixed = run(
+          "impact",
+          "--json",
+          "--dictionary",
+          s"team=$dict",
+          root.toString,
+          "Alpha"
+        )
+        assert(mixed.status == 0)
+        assert(ujson.read(mixed.text)("reports")(0)("dependents")(0)("id").str == "urn:test:b")
+      }
     }
   }
