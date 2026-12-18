@@ -110,7 +110,7 @@ Follow the two paths in the [requirement map](https://github.com/moonrockz/missi
 
 Both cases are plans. Neither row tells you whether a check ran. Try
 `catalog-1` in place of `impact-3` to see a separate implementation claim,
-the revision it covers and its limits. Use the [input guide](docs/impact.md)
+the revision it covers and its limits. Use the [workspace and output reference](docs/reference.md)
 to diagnose an unknown identifier or a broken relationship.
 
 ## Inspect one concept
@@ -125,7 +125,7 @@ This intentionally exits with status 2 and lists both definitions. Choose one IR
 java -jar target/mission-control/mission-control.jar impact examples/account 'urn:bank:Account' --json
 ```
 
-Read the [workspace and query contract](docs/impact.md), the [portable journey cases](src/test/resources/features/impact.feature) and the [capability inventory](docs/port.md). No MoonBit runtime, CI provider, hosted service, AI provider or software factory participates in either command.
+Read the [impact guide](docs/impact.md), the [workspace and output reference](docs/reference.md), the [portable journey cases](src/test/resources/features/impact.feature) and the [capability inventory](docs/port.md). No MoonBit runtime, CI provider, hosted service, AI provider or software factory participates in either command.
 
 ## Build the documentation
 

@@ -146,6 +146,40 @@ supplies dependencies, roles and observations.
   permission can leave a check `Unknown`. Inspect the baseline gap and fix
   the source before relying on that prediction. Unrelated paths remain usable.
 
+## Declare prior evidence
+
+To let `plan` evaluate whether earlier reviews and checks still apply, add local evidence assertions under `.mission-control/impact/` (see [evidence.ttl](../examples/account/.mission-control/impact/evidence.ttl)). Existing workspaces work without them; missing details simply leave applicability `Unknown`.
+
+```turtle
+@prefix mc: <https://moonrockz.github.io/mission-control#> .
+@prefix demo: <urn:demo:> .
+
+# Local planning policy: who is accepted to vouch for this check
+demo:draft mc:acceptsProducer demo:reviewer .
+
+# Recorded review tied to the input digests captured when it ran
+demo:draft-review mc:forSubject demo:draft ;
+    mc:revision "sample-1" ;
+    mc:producer demo:reviewer ;
+    mc:recordedInput demo:draft-input, demo:account-input .
+
+demo:draft-input mc:subject demo:draft ;
+    mc:digest "sha256:5a122588..." .
+```
+
+| Field | Where it goes | Purpose |
+| --- | --- | --- |
+| `mc:acceptsProducer` | Subject of the claim | Producer accepted for that claim in local planning. Removing all values leaves the policy `Unknown`. |
+| `mc:forSubject`, `mc:producer`, `mc:recordedInput` | Review or check evidence record | Links an earlier result to its target, producer, and captured input digests. |
+| `mc:subject`, `mc:digest` | Each recorded input node | Pairs an input subject with the `current` digest recorded when the result was obtained. |
+| `mc:relatedCheck` | Condition node | Includes an independent check (such as text preservation) without adding a publishing route. |
+
+The planner compares the claim subject, all declared `depends-on` prerequisites (including subproperties), and the condition on access rules and publishing routes. If a proposed requirement or workspace edit changes any of those inputs, the earlier result is marked `Reassess`.
+
+Input digests are computed from the distinct RDF assertions for each subject, so file order, prefix spelling, `mc:acceptsProducer`, and membership lists (`relatedCheck`, `accessRule`, `route`) do not change a digest. Reopening a saved history from before this feature returns an empty assessment list rather than fabricating conclusions.
+
+> **Warning — keep historical digests with their original result:** Copying today's `current` digests onto an old result hides changes. Local evidence declarations are not authenticated — the planner cannot discover undeclared inputs, verify external files behind source links, approve decisions, or skip CI jobs.
+
 ## Inspect the revisions
 
 Append `--json` for the `https://moonrockz.github.io/schemas/mission-control/plan/1`
@@ -154,7 +188,7 @@ contains observations, roles, gaps and paths from the scope. Each forecast
 has its own edit, assumptions and paths from the edited subject.
 
 The CLI hashes each YAML file separately with SHA-256. Even a formatting
-change creates a new revision. The [workspace digest](impact.md) includes
+change creates a new revision. The [workspace digest](reference.md#json-output-and-exit-codes) includes
 local edits to its inputs. The reader checks both scenarios again after
 loading the workspace. Retry if the files changed during capture. This
 check cannot guarantee an atomic filesystem snapshot.
@@ -225,8 +259,8 @@ comparison readable. Only `reassess` records the update.
 
 Omit `--workspace` to inspect the history alone. If it contains a newer
 version, the CLI shows the latest status alongside the original gap.
-Append `--json` for the selected IRI, assignments, sources and notices.
-Include `--compare` before `--json` to include the full saved plan.
+Pass `--json` for the selected IRI, assignments, sources and notices, and
+add `--compare` to include the full saved plan.
 
 ## Compare a failure with a retry
 

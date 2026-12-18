@@ -1,40 +1,53 @@
-# Offline impact query
+# Trace impact across local folders
 
-Trace explicit dependencies and compare two starting points without editing the workspace.
+Find out which requirements, reports, and checks depend on a term before you change it — without modifying your workspace or calling any remote service.
 
-Use `https://moonrockz.github.io/` for Moonrockz schemas, knowledge resources and IRIs. For workspaces created with the initial CLI, change the host of Moonrockz RDF identifiers to `moonrockz.github.io` while preserving paths and fragments. Migrate the dictionary, impact graph and artifact references together before comparing results. The updated reports use the HTTPS schema identifier below. Existing intrinsic identifiers such as `urn:mc:vocab#Account` keep their original identities.
+## Quick start
 
-## Inputs
+Every workspace uses one standard folder layout:
 
-Place local Turtle files under `.mission-control/dictionary/` and `.mission-control/impact/` in a trusted workspace. The loader recursively reads files ending in `.ttl` and rejects symbolic links beneath those directories. Use stable IRIs for subjects. The CLI never resolves IRIs over the network. Each query loads the complete graph in memory.
+```text
+my-workspace/
+├── .mission-control/
+│   ├── dictionary/   # Shared domain terms (.ttl)
+│   └── impact/       # Explicit dependencies, routes, and RACI (.ttl)
+└── kb/               # Optional Markdown requirement maps
+```
 
-The [dictionary](../examples/account/.mission-control/dictionary/terms.ttl) and [publishing graph](../examples/account/.mission-control/impact/publishing.ttl) form a complete example. The publishing graph includes a local copy of the intrinsic Mission Control Account definition for the standalone JVM reader. The Account example has no Markdown relationship map. Its prose gives context and the Turtle files supply its dependencies.
+Run a single-concept query or compare two starting points side by side:
 
-The following table uses `mc:` for `https://moonrockz.github.io/mission-control#`. The suite supplies `depends-on`. The extra fields below are experimental Scala inputs. They carry no authority to approve work.
+```sh
+mission-control impact WORKSPACE CONCEPT [--json]
+mission-control compare WORKSPACE FIRST SECOND [--json]
+```
 
-| Field | Interpretation |
-| --- | --- |
-| `skos:prefLabel` or `rdfs:label` | Display name and exact, case-sensitive lookup. Prefer a full IRI in automation. |
-| `skos:definition` or `rdfs:comment` | Context shown when choosing an identifier. |
-| `mc:depends-on` | The subject depends on the object IRI. A query follows this edge in reverse. |
-| `mc:source` | Source reference for display. The example uses the document path followed by a requirement ID. |
-| `mc:review` | IRI of a review to reconsider if the input changes. |
-| `mc:responsible`, `mc:accountable`, `mc:consulted`, `mc:informed` | RACI assignments by IRI. Empty lists mean no assignment supplied. |
-| `rdf:type mc:PublishingRoute` | A route included in baseline coverage. |
-| `mc:outcome`, `mc:revision`, `mc:evidence` | A current observation is either `"passed"` or `"failed"` with a revision and evidence IRI. A plan alone supplies no outcome. The CLI reports assertions from the workspace without authenticating their producer. |
-| `mc:unresolvedTerm` | Mark a missing concept binding so it stays visible even if the node is disconnected. |
+From the repository root, trace `First human reply time` in the [Harbor Desk](../README.md#did-jo-get-help-in-time) example:
 
-Subproperties of the dependency relation and subclasses of the route class inherit their behavior transitively. Other RDF reasoning is outside this reader. A dangling dependency or a declared unresolved term is a workspace gap. Absent edges cannot be inferred.
+```sh
+java -jar target/mission-control/mission-control.jar impact examples/harbor-desk 'First human reply time'
+```
+
+Expected output:
+
+```text
+Baseline sha256:e52fda6c4ec794694bb0a326882e1e6f73086e7ea6fd8ef7a55158ee9d8dae18
+Potential impact from explicit dependencies. Results describe the baseline.
+
+First human reply time  <https://moonrockz.github.io/examples/harbor-desk#firstHumanReplyTime>
+  Time from the customer's opening message to the first reply sent by a person. A bot reply or transfer never resets the clock.
+  A person replies within five minutes on Premium  <https://moonrockz.github.io/examples/harbor-desk#premiumPromise>
+    ...
+  Review the bot pilot  <https://moonrockz.github.io/examples/harbor-desk#pilotReview>
+    ...
+```
+
+The CLI follows only explicit relationships declared in your data dictionary, impact files, and requirement maps. It never edits your workspace or guesses missing links from free-form prose.
 
 ## Use folders from other checkouts
 
-Keep the default layout for a single project. If another team owns the
-terms or requirements, point the CLI at its local checkout. You can
-include either kind of folder independently, or both. No copying or
-symbolic links are needed.
+Keep the default layout when one team owns everything in a single repository. If another team maintains the shared data dictionary or product requirements in a separate checkout, point the CLI directly at those folders instead of copying files or creating symbolic links.
 
-From the repository root with the suite checked out next door, try a
-suite query while Harbor Desk is the active workspace.
+With the [Mission Control Suite](https://github.com/moonrockz/mission-control-suite) checked out next to this repository, query `impact-3` while Harbor Desk stays the active workspace:
 
 ```sh
 java -jar target/mission-control/mission-control.jar impact examples/harbor-desk impact-3 \
@@ -42,126 +55,58 @@ java -jar target/mission-control/mission-control.jar impact examples/harbor-desk
   --kb suite=../mission-control-suite/kb
 ```
 
-Look for `impact-eng-3` and `impact-eng-4`. Add `--json` last to see
-the map under `sources/suite/kb/requirements/`. The suite dictionary
-declares the relationships used by that map. Loading both examples
-creates no relationship between Jo's chat and those requirements.
+Expected output:
 
-### Choose a folder
+```text
+Baseline sha256:70a81008368d180fb615246f5db28236fc8ab6920a744cc75d9451eac4bb6a6d
+Potential impact from explicit dependencies. Results describe the baseline.
 
-- Add `--dictionary NAME=DIR` for Turtle files or `--kb NAME=DIR` for
-  Markdown. Relative paths start at the working directory. Quote the
-  entire `NAME=DIR` argument for paths containing spaces.
-- Use `local` to replace one default, for example `--kb local=../product/docs`.
-  Any other name adds a folder. Start with a lowercase letter and use
-  lowercase letters, digits and hyphens. Each name can identify one
-  dictionary and one knowledge base.
-- Keep folders separate. A missing or empty selection, overlapping folders,
-  or a symbolic link at or below a selected folder stops the query.
-  Choose trusted sources. All selected Turtle files contribute to the graph.
-- Put selections after positional arguments and any `gap --workspace`
-  and `--compare` options, before `--json`. Repeat the selections for each
-  query, including `reassess`. Keep history outside all input folders.
-  `reopen` and `history` only read saved results.
+impact-3  <https://moonrockz.github.io/mission-control/workspace/sources/suite/kb/requirements/requirement-impact.md#impact-3>
+  impact-eng-3  <...>
+    impact-eng-3 refines impact-3  (sources/suite/kb/requirements/requirement-impact-map.md)
+  impact-eng-4  <...>
+    impact-eng-4 refines impact-3  (sources/suite/kb/requirements/requirement-impact-map.md)
+  Case 3  <...>
+    Case 3 verifies impact-eng-3  (sources/suite/kb/requirements/requirement-impact-map.md)
+    Planned check. The plan records no observed outcome.
+  Case 4  <...>
+    ...
+```
 
-### Keep references stable
+Adding the suite checkout makes its requirements queryable alongside Harbor Desk without creating artificial links between Jo's chat and the suite requirements. Append `--json` to see the resolved paths under `sources/suite/kb/requirements/`.
 
-Use the same name when a checkout moves. The baseline uses logical
-paths and contributing file contents. Changing the order of the options
-or moving the checkout preserves it. Renaming a source changes its logical
-paths. Unmapped prose alone has no effect on the baseline.
+### Folder selection options
 
-Each knowledge base resolves map links inside its own folder. Matching
-filenames in different bases stay separate. Dictionaries share RDF
-identifiers across folders. When two files supply conflicting preferred
-labels or definitions for one IRI in the same language, the query reports
-the conflict. For the same label on different IRIs, select a listed IRI.
-
-## Read a requirement map
-
-The CLI scans UTF-8 Markdown under `kb/` for YAML front matter with
-`type: Requirement map`. A `## Relationships` section supplies a table with
-`Source`, `Relation` and `Target` columns. Each endpoint must be one labeled
-relative Markdown link inside the captured knowledge base. The reader never
-follows external links. Symbolic links are rejected.
-
-Each target must name a requirement. The reader recognizes functional and
-non-functional requirement headings or three-column ID, type and requirement
-tables under `## Requirements` in a PRD or ERD. A dedicated `Requirement`
-document declares its own `id`. Only endpoints of explicit map rows enter
-the graph. Prose mentions and examples in code fences create no edges.
-
-| Relation | Required source | What you can conclude |
+| Option | What it does | Example |
 | --- | --- | --- |
-| `refines` | Requirement | The source gives more detail about the target. |
-| `depends-on` | Requirement | The target is a prerequisite. |
-| `verifies` | A numbered case under `## Cases` in a Test Plan, labeled `Case 3` or `Description, case 3` | Someone planned a check. |
-| `satisfies` | Implementation evidence with `revision` and `evidence_ref` | A claim exists for that revision. Review its limits before relying on it. |
+| `--dictionary NAME=DIR` | Add an external data dictionary folder (`.ttl` files) | `--dictionary suite=../suite/.mission-control/dictionary` |
+| `--kb NAME=DIR` | Add an external knowledge base folder (Markdown maps) | `--kb suite=../suite/kb` |
+| `--dictionary local=DIR` | Replace the workspace's default dictionary folder | `--dictionary local=../shared/dictionary` |
+| `--kb local=DIR` | Replace the workspace's default `kb/` folder | `--kb local=../product/docs` |
 
-Declare each relation as an RDF property under the dictionary namespace
-`https://moonrockz.github.io/mission-control#`. A dictionary subproperty can
-inherit one of these meanings. A missing document, unknown requirement,
-ambiguous relation or invalid endpoint stops the query. Check the map path
-and row number in the error. If a label matches multiple documents, repeat
-the query with one of the listed IRIs.
+- **Naming rule:** Start `NAME` with a lowercase letter and use only lowercase letters, digits, and hyphens. One name can identify one dictionary and one knowledge base.
+- **Paths and quoting:** Relative paths start at your current working directory. Quote the entire `NAME=DIR` argument when a path contains spaces.
+- **Read-only commands:** `reopen` and `history` read only saved forecast folders and do not take `--dictionary` or `--kb`.
 
-The JVM reader converts Turtle through RDF4J and projects the map rows into
-the same immutable RDF Scala dataset. Each input graph retains its relative
-source path. Mapped identifiers combine the document path and encoded label
-under `https://moonrockz.github.io/mission-control/workspace/`. They are local
-to the workspace. Moving a document or renaming an endpoint changes its IRI.
+> **Important:** Options such as `--dictionary`, `--kb`, and `--json` can appear in any order for a subcommand (run `<command> --help` for full syntax). Repeat your folder selections on follow-up commands such as `reassess`, keep saved history outside all input folders, and avoid symbolic links or overlapping directories.
 
-## Describe prior evidence
+## Keep references stable when checkouts move
 
-The [Account evidence file](../examples/account/.mission-control/impact/evidence.ttl)
-shows optional local assertions for [planning](planning.md#decide-which-results-still-apply).
-Existing workspaces can run without them. Missing details leave applicability
-unknown. Only use a workspace whose declarations you trust.
+Logical document paths are anchored to the folder `NAME` you pass on the command line rather than the raw filesystem path.
 
-- Put `mc:acceptsProducer` on the subject of the claim. Each value is a
-  producer IRI accepted for that claim in local planning. Removing all
-  values leaves the policy unknown.
-- Link a review with `mc:review` or supply a check observation. On the referenced
-  record give `mc:forSubject`, `mc:producer` and one `mc:recordedInput` link
-  per input. Give a review its own `mc:revision`. A check uses the observation's
-  revision and outcome.
-- Each input record pairs an `mc:subject` IRI with its `mc:digest`. Use
-  the `current` values from a plan produced when the result was obtained.
-  Keep them with that result. Copying today's values onto an old result
-  would hide changes.
-- Use `mc:relatedCheck` on the condition to include a separate check such
-  as text preservation. It adds no publishing route.
+| What changed | Effect on baseline and lookup |
+| --- | --- |
+| Move a checkout to another directory, keeping the same `NAME` | **Unchanged** — logical paths and baseline digest stay identical. |
+| Reorder `--dictionary` or `--kb` options | **Unchanged** — inputs are sorted before computing the baseline. |
+| Edit unrelated Markdown prose outside requirement maps | **Unchanged** — unmapped prose stays out of the baseline. |
+| Rename a folder `NAME` | **Changes baseline** — logical source paths change. |
+| Two knowledge bases have files with the same filename | **Stay separate** — each knowledge base resolves map links inside its own folder. |
+| Two dictionaries define the same term differently in the same language | **Stops with conflict** — resolve the conflict in the owning dictionary before rerunning. |
 
-### How the planner compares inputs
-
-The planner compares the claim subject and all declared `depends-on`
-prerequisites, including subproperties. For access rules and publishing
-routes it also checks the condition. A proposed requirement that affects
-any of these inputs triggers reassessment.
-
-The experimental digest uses SHA-256 over sorted, distinct RDF assertions
-for one subject. It includes literal datatypes and languages. It ignores file
-order, prefix spelling, `acceptsProducer` and the membership lists
-`relatedCheck`, `accessRule` and `route`. A source link contributes its
-value. The contents of an external file behind the link remain unchecked.
-
-The planner cannot discover undeclared inputs, authenticate producers,
-approve a decision or skip a CI job. Reopening a history from before this
-feature returns an empty assessment list for the old forecast.
-
-## Output
-
-`impact WORKSPACE ROOT` produces one report. `compare WORKSPACE FIRST SECOND` produces two against the same graph. Add `--json` for schema `https://moonrockz.github.io/schemas/mission-control/impact/1`. The reports follow argument order.
-
-- `baseline` is a SHA-256 digest of the relative names and bytes of the input files, each prefixed by a four-byte big-endian length. The loader reads dictionary files first, then impact files, then maps and their linked documents, each group in relative path order. Unrelated Markdown stays out of the digest. It rejects a changed digest on a second read. This detects ordinary concurrent edits but cannot guarantee an atomic filesystem snapshot.
-- Each report has a root and one entry per reachable dependent. A breadth-first traversal chooses one shortest explanation, ordering competing edges by subject, predicate and file. Each JSON path runs from the queried prerequisite toward its dependents. Each step preserves the original subject, predicate, prerequisite and source file.
-- A mapped subject adds `trace.kind` with `requirement`, `plannedCheck` or `implementationClaim`. A claim includes `revision`, `evidenceRef` and any `limits`. Map rows alone always leave `observation` null.
-- `baselineRoutes` counts distinct routes in that scope, including the root. A failure increases the observed count and leaves the passed count unchanged. No result means unknown.
-- `difference` includes the roots in each set and lists the IRIs unique to each scope. It is null for a single query. `workspaceGaps` includes unresolved relationships anywhere in the loaded graph.
-- A successful analysis exits 0, even with gaps. Invalid input data or unreadable files exit 1. Invalid arguments, ambiguous labels and unknown subjects exit 2. Errors go to standard error. The CLI writes no workspace data.
-
-The `compare` command varies the starting subject. Use [planning scenarios](planning.md) to predict the effects of requiring a condition at different points. [Save both forecasts](planning.md#keep-the-original-forecast) to compare later results. Automatic review reuse remains future work.
+> **Note:** If two distinct terms share the same display label across loaded dictionaries, the CLI exits with status `2` and lists each matching identifier so you can pick the one you meant.
 
 ## Next steps
 
-[Compare two scopes](../README.md) or review the [capability inventory](port.md).
+- Look up file formats, vocabulary fields, JSON schema, and exit codes in the [Workspace and output reference](reference.md).
+- Compare proposed requirement changes and track saved scorecards in [Compare two verification rules](planning.md).
+- Walk through the full Harbor Desk story in the [README](../README.md#did-jo-get-help-in-time) or check current limits in the [Scala capability inventory](port.md).
