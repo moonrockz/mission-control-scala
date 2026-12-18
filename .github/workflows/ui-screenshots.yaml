@@ -1,0 +1,57 @@
+name: PR evidence
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ui-screenshots-${{ github.event.number }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: UI screenshots
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Fetch the reviewed Moonbase rule and adapter
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: moonrockz/moonbase
+          ref: 53d1c1c04eca37fd7ab0b8fbc9d7a7d351ea9fb9
+          persist-credentials: false
+          sparse-checkout: templates/ui-screenshots
+      - uses: jdx/mise-action@5228313ee0372e111a38da051671ca30fc5a96db # v3
+        with:
+          install: false
+      - name: Check the PR description
+        working-directory: ${{ runner.temp }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.number }}
+        run: |
+          mise exec github:moonrockz/mission-control@0.16.0 -- \
+            python3 "$GITHUB_WORKSPACE/templates/ui-screenshots/check.py" "$PR_NUMBER" \
+            --ui-path '*.html' \
+            --ui-path '*.css' \
+            --ui-path '*.scss' \
+            --ui-path '*.js' \
+            --ui-path '*.jsx' \
+            --ui-path '*.tsx' \
+            --ui-path '*.vue' \
+            --ui-path '*.svelte' \
+            --ui-path 'ui/*' \
+            --ui-path 'web/*' \
+            --ui-path 'src/main/scala/moonrockz/missioncontrol/Main.scala' \
+            --ui-path 'src/main/scala/moonrockz/missioncontrol/Render.scala' \
+            --ui-path 'src/main/scala/*/ui/*' \
+            --ui-path 'docs/*.template.*' \
+            --ui-path 'src/main/laika/*.template.*' \
+            --exclude 'src/test/*' \
+            --exclude 'tests/*' \
+            --exclude '*/fixtures/*'
