@@ -37,6 +37,7 @@ The publishing-only rule preserves both. Each forecast requires both
 publishing routes to check identity. The baseline still has no result for
 the import job. [Follow the paths and try a different rule](docs/planning.md).
 
+Read the [baseline scorecards](docs/planning.md#read-the-baseline-scorecards) to find missing results.
 Look under **Prior evidence** to [see which results still apply](docs/planning.md#decide-which-results-still-apply).
 The drafting review still applies to the publishing-only proposal. Both
 alternatives preserve the independent check that reopening a draft keeps

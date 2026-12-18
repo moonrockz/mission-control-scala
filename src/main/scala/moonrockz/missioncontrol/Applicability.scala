@@ -118,7 +118,7 @@ private final class EvidenceAssessment(
     }
     inputs -> (missing ++ inputs.flatMap(i => gaps.getOrElse(i.subject, Vector.empty)))
 
-  private val baseline = subjects.map { id =>
+  val baseline = subjects.map { id =>
     val subject = workspace.subjects.get(id)
     val observation = subject.flatMap(_.observation)
     val review = subject.flatMap(_.review)

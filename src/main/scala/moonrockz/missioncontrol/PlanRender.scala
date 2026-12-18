@@ -30,6 +30,28 @@ private object PlanRender:
       "reasons" -> Arr.from(a.reasons.map(Str(_)))
     )
 
+  private def scorecards(cards: Scorecards): Obj =
+    Obj(
+      "rubric" -> cards.rubric.iri,
+      "issues" -> Arr.from(cards.issues.map(Str(_))),
+      "domainClarity" -> Obj(
+        "resolved" -> cards.resolved,
+        "total" -> cards.clarity.size,
+        "findings" -> Arr.from(
+          cards.clarity.map(f =>
+            Obj("subject" -> f.subject.iri, "gap" -> f.gap.map(Str(_)).getOrElse(Null))
+          )
+        )
+      ),
+      "verification" -> Obj(
+        "total" -> cards.verification.size,
+        "observed" -> cards.observed,
+        "passed" -> cards.passed,
+        "applicable" -> cards.applicable,
+        "findings" -> Arr.from(cards.verification.map(assessment))
+      )
+    )
+
   private def name(c: Check): String = c.subject.fold(c.id.iri)(_.label)
 
   def json(plan: Plan): String = report(plan).render()
@@ -81,7 +103,8 @@ private object PlanRender:
         "revision" -> plan.baseline,
         "scope" -> Render.item(plan.scope, "review"),
         "condition" -> Render.item(plan.condition, "review"),
-        "checks" -> Arr.from(checks)
+        "checks" -> Arr.from(checks),
+        "scorecards" -> plan.scorecards.map(scorecards).getOrElse(Null)
       ),
       "forecasts" -> Arr.from(forecasts)
     )
@@ -93,6 +116,20 @@ private object PlanRender:
     lines += s"${plan.scope.label}  <${plan.scope.id.iri}>"
     plan.scope.definition.foreach(d => lines += d)
     lines += s"Condition  ${plan.condition.label}  <${plan.condition.id.iri}>"
+    plan.scorecards.foreach { cards =>
+      lines += s"Baseline scorecards  ${cards.rubric.iri}"
+      lines += s"  Domain clarity  ${cards.resolved}/${cards.clarity.size} checks linked to a defined scope"
+      cards.clarity.foreach(f => f.gap.foreach(reason => lines += s"    ${f.subject.iri}  $reason"))
+      if cards.verification.nonEmpty then
+        lines += s"  Verification  ${cards.observed}/${cards.verification.size} observed, ${cards.passed} passed, ${cards.applicable} applicable"
+        cards.verification
+          .filter(a => a.outcome.isDefined && a.status != Applicability.Applies)
+          .foreach { a =>
+            lines += s"    ${a.subject.iri}  ${a.reasons.mkString(", ")}"
+          }
+      lines += "  Combined assessment  " + (if cards.issues.isEmpty then "No gaps in these checks"
+                                            else cards.issues.mkString(", "))
+    }
     def path(steps: Vector[Dependency]): String =
       (steps.head.prerequisite.iri +: steps.map(_.subject.iri)).mkString(" -> ")
     plan.checks.foreach { c =>

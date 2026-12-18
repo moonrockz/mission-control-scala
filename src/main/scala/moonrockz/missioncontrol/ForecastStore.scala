@@ -30,6 +30,8 @@ private object ForecastCodec:
   private given ReadWriter[InputComparison] = macroRW
   private given ReadWriter[Assessment] = macroRW
   private given ReadWriter[Forecast] = macroRW
+  private given ReadWriter[ClarityFinding] = macroRW
+  private given ReadWriter[Scorecards] = macroRW
   private given ReadWriter[Plan] = macroRW
 
   def encode(plan: Plan): Chunk[Byte] = Chunk.from(writeToByteArray(plan))
@@ -37,6 +39,11 @@ private object ForecastCodec:
     val plan = read[Plan](bytes.toArray)
     require(plan.forecasts.map(_.scenario.id).distinct.size == 2 && plan.forecasts.size == 2)
     require(plan.checks.map(_.id).distinct.size == plan.checks.size)
+    plan.scorecards.foreach { cards =>
+      require(cards.rubric == Scorecards.rubric, "Unsupported scorecard rubric")
+      require(cards.clarity.map(_.subject) == plan.checks.map(_.id))
+      require(cards.verification.map(_.subject) == plan.checks.filter(_.route).map(_.id))
+    }
     plan.forecasts.foreach { forecast =>
       require(
         forecast.target.id == forecast.scenario.at && forecast.scenario.condition == plan.condition.id

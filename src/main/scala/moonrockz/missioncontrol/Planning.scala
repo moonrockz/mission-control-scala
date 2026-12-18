@@ -41,7 +41,8 @@ private final case class Plan(
     condition: Subject,
     scope: Subject,
     checks: Vector[Check],
-    forecasts: Vector[Forecast]
+    forecasts: Vector[Forecast],
+    scorecards: Option[Scorecards] = None
 )
 
 /** A condition flows from each explicitly constrained prerequisite to its dependents. The
@@ -153,4 +154,5 @@ private object Planning:
         Finding(c, prediction, affected.getOrElse(c.id, Vector.empty), gap)
       }
       Forecast(scenario, target, findings, evidence.assess(findings, newlyRequired))
-    Plan(workspace.baseline, condition, scope, checks, scenarios.map(evaluate))
+    val cards = Scorecards.assess(scope, checks, gapOnPath, evidence.baseline)
+    Plan(workspace.baseline, condition, scope, checks, scenarios.map(evaluate), Some(cards))

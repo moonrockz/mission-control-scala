@@ -37,6 +37,33 @@ The bank account has a different IRI and no dependency on this Account.
 describe earlier checks. To know whether the import job enforces the new rule,
 you still need a result for that route and those inputs.
 
+## Read the baseline scorecards
+
+The sample starts with **4/4 checks linked to a defined scope** and
+**1/2 publishing routes observed**. The missing import result stays
+visible in the combined assessment.
+
+- **Domain clarity** counts declared checks with a dependency path to the
+  identified scope and a nonempty scope definition. An unresolved link
+  on the path leaves a gap. You still decide whether the wording is clear.
+- **Verification** counts distinct routes. A failure contributes an
+  observation and leaves the check unmet. A retry replaces the result
+  for that route in the new baseline. The route total stays the same.
+- **Applicable** counts results whose inputs and producer meet the local
+  evidence rules for this baseline. A result can be applicable and failing.
+  The proposals have their own assessments below the baseline.
+
+Read `baseline.scorecards` in the JSON report. Use the subject IRI on each
+finding to locate its path and source in `baseline.checks`. The verification
+findings include the evidence reference, revision and reasons. A saved
+comparison retains its rubric and findings. Older records without these
+scorecards return `null`.
+
+The combined assessment lists open issues. It gives no overall grade or
+permission to proceed. The fictional retry later in this guide supplies
+a result without producer details, so you will see two passes with only
+one result confirmed applicable.
+
 ## Decide which results still apply
 
 Read **Prior evidence** under each forecast. For the sample proposals,
