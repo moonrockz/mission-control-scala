@@ -8,6 +8,28 @@ private object PlanRender:
     case Prediction.Conflict | Prediction.Required => "Reassess"
     case _                                         => "No change in scope"
 
+  private def assessment(a: Assessment): Obj =
+    Obj(
+      "subject" -> a.subject.iri,
+      "label" -> a.label,
+      "reference" -> a.reference.map(i => Str(i.iri)).getOrElse(Null),
+      "revision" -> a.revision.map(Str(_)).getOrElse(Null),
+      "outcome" -> a.outcome.map(o => Str(o.toString)).getOrElse(Null),
+      "producer" -> a.producer.map(i => Str(i.iri)).getOrElse(Null),
+      "acceptedProducers" -> Arr.from(a.accepted.map(i => Str(i.iri))),
+      "inputs" -> Arr.from(
+        a.inputs.map(i =>
+          Obj(
+            "subject" -> i.subject.iri,
+            "recorded" -> i.recorded.map(Str(_)).getOrElse(Null),
+            "current" -> i.current.map(Str(_)).getOrElse(Null)
+          )
+        )
+      ),
+      "status" -> a.status.toString,
+      "reasons" -> Arr.from(a.reasons.map(Str(_)))
+    )
+
   private def name(c: Check): String = c.subject.fold(c.id.iri)(_.label)
 
   def json(plan: Plan): String = report(plan).render()
@@ -38,6 +60,7 @@ private object PlanRender:
           "source" -> f.target.source.map(Str(_)).getOrElse(Null)
         ),
         "buildCost" -> Null,
+        "assessments" -> Arr.from(f.assessments.map(assessment)),
         "predictions" -> Arr.from(f.findings.map { finding =>
           Obj(
             "id" -> finding.check.id.iri,
@@ -105,7 +128,18 @@ private object PlanRender:
         if finding.path.nonEmpty then lines += s"    ${path(finding.path)}"
         c.subject
           .flatMap(_.review)
-          .foreach(id => lines += s"    Review ${id.iri}  ${review(finding)}")
+          .foreach(id => lines += s"    Review scope  ${id.iri}  ${review(finding)}")
+      }
+      if f.assessments.nonEmpty then lines += "  Prior evidence"
+      f.assessments.foreach { a =>
+        val outcome = a.outcome.fold("")(o => s" ($o)")
+        lines += s"    ${a.label}$outcome  ${a.status}"
+        a.reference.foreach { id =>
+          val producer = a.producer.fold("")(p => s" from ${p.iri}")
+          val revision = a.revision.fold("")(r => s" at $r")
+          lines += s"      ${id.iri}$revision$producer"
+        }
+        a.reasons.foreach(reason => lines += s"      $reason")
       }
     }
     lines += "\nBuild cost unknown. Forecasts do not establish enforcement or grant approval."

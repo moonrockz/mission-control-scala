@@ -60,6 +60,44 @@ source path. Mapped identifiers combine the document path and encoded label
 under `https://moonrockz.github.io/mission-control/workspace/`. They are local
 to the workspace. Moving a document or renaming an endpoint changes its IRI.
 
+## Describe prior evidence
+
+The [Account evidence file](../examples/account/.mission-control/impact/evidence.ttl)
+shows optional local assertions for [planning](planning.md#decide-which-results-still-apply).
+Existing workspaces can run without them. Missing details leave applicability
+unknown. Only use a workspace whose declarations you trust.
+
+- Put `mc:acceptsProducer` on the subject of the claim. Each value is a
+  producer IRI accepted for that claim in local planning. Removing all
+  values leaves the policy unknown.
+- Link a review with `mc:review` or supply a check observation. On the referenced
+  record give `mc:forSubject`, `mc:producer` and one `mc:recordedInput` link
+  per input. Give a review its own `mc:revision`. A check uses the observation's
+  revision and outcome.
+- Each input record pairs an `mc:subject` IRI with its `mc:digest`. Use
+  the `current` values from a plan produced when the result was obtained.
+  Keep them with that result. Copying today's values onto an old result
+  would hide changes.
+- Use `mc:relatedCheck` on the condition to include a separate check such
+  as text preservation. It adds no publishing route.
+
+### How the planner compares inputs
+
+The planner compares the claim subject and all declared `depends-on`
+prerequisites, including subproperties. For access rules and publishing
+routes it also checks the condition. A proposed requirement that affects
+any of these inputs triggers reassessment.
+
+The experimental digest uses SHA-256 over sorted, distinct RDF assertions
+for one subject. It includes literal datatypes and languages. It ignores file
+order, prefix spelling, `acceptsProducer` and the membership lists
+`relatedCheck`, `accessRule` and `route`. A source link contributes its
+value. The contents of an external file behind the link remain unchecked.
+
+The planner cannot discover undeclared inputs, authenticate producers,
+approve a decision or skip a CI job. Reopening a history from before this
+feature returns an empty assessment list for the old forecast.
+
 ## Output
 
 `impact WORKSPACE ROOT` produces one report. `compare WORKSPACE FIRST SECOND` produces two against the same graph. Add `--json` for schema `https://moonrockz.github.io/schemas/mission-control/impact/1`. The reports follow argument order.

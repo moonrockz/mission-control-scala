@@ -54,6 +54,99 @@ class PlanningTest extends Test[Any]:
   private def finding(plan: ujson.Value, index: Int, id: String) =
     plan("forecasts")(index)("predictions").arr.find(_("id").str == s"urn:demo:$id").get
 
+  private val evidence = ".mission-control/impact/evidence.ttl"
+  private def assessed(plan: ujson.Value, index: Int, subject: String) =
+    plan("forecasts")(index)("assessments").arr.find(_("subject").str == s"urn:demo:$subject").get
+
+  "Evidence applicability" - {
+    "is claim-specific and keeps the original outcome separate from applicability" in {
+      val plan = result(example)
+      val review = assessed(plan, 1, "draft")
+      assert(review("status").str == "Applies")
+      assert(review("reference").str == "urn:demo:draft-review")
+      assert(review("inputs").arr.forall(i => i("recorded") == i("current")))
+      assert(assessed(plan, 0, "draft")("status").str == "Reassess")
+      for i <- 0 to 1 do
+        assert(assessed(plan, i, "editor")("status").str == "Reassess")
+        assert(assessed(plan, i, "editor")("outcome").str == "Passed")
+        assert(assessed(plan, i, "import")("status").str == "Missing")
+        assert(assessed(plan, i, "preserveText")("status").str == "Applies")
+    }
+    "a new definition at the same IRI invalidates the review but leaves the text result alone" in {
+      copy { root =>
+        edit(root, rules)(_.replace("The record of one user", "A different definition"))
+        val plan = result(root)
+        val review = assessed(plan, 1, "draft")
+        assert(review("status").str == "Reassess")
+        assert(
+          review("reasons").arr.map(_.str).toList == List("Input changed: urn:mc:vocab#Account")
+        )
+        assert(assessed(plan, 1, "preserveText")("status").str == "Applies")
+      }
+    }
+    "changes to publication, an unrelated account and file formatting leave drafting evidence intact" in {
+      copy { root =>
+        edit(root, rules)(
+          _.replace("label \"Publish\"", "label \"New publication rule\"") + "\n# description\n"
+        )
+        edit(root, ".mission-control/dictionary/terms.ttl")(
+          _.replace("A financial account", "A different bank account")
+        )
+        val plan = result(root)
+        assert(assessed(plan, 1, "draft") == assessed(result(example), 1, "draft"))
+        assert(
+          assessed(plan, 1, "editor")("reasons")
+            .render()
+            .contains("Input changed: urn:demo:publish")
+        )
+      }
+    }
+    "unavailable records, unknown producers and absent policies cannot establish applicability" in {
+      copy { root =>
+        val baseline = Files.readString(root.resolve(evidence))
+        for (remove, reason) <- List(
+            "mc:producer demo:reviewer ;" -> "Missing producer",
+            "demo:draft mc:acceptsProducer demo:reviewer ." -> "No producer policy",
+            "mc:subject <urn:mc:vocab#Account> ;" -> "Missing input subject",
+            "demo:account-input, " -> "No recorded input",
+            "mc:forSubject demo:draft ;" -> "Missing original subject"
+          )
+        do
+          Files.writeString(root.resolve(evidence), baseline.replace(remove, ""))
+          val plan = result(root)
+          val review = assessed(plan, 1, "draft")
+          assert(review("status").str == "Unknown")
+          assert(review("reasons").render().contains(reason))
+          assert(assessed(plan, 1, "preserveText")("status").str == "Applies")
+        Files.delete(root.resolve(evidence))
+        assert(assessed(result(root), 1, "draft")("status").str == "Unknown")
+      }
+    }
+    "the wrong subject and an additional prerequisite both block a matching review" in {
+      copy { root =>
+        edit(root, evidence)(_.replace("forSubject demo:draft", "forSubject demo:read"))
+        val review = assessed(result(root), 1, "draft")
+        assert(review("status").str == "Reassess")
+        assert(review("reasons").render().contains("Result concerns urn:demo:read"))
+        edit(root, rules)(_ + "\ndemo:draft mc:depends-on demo:read .\n")
+        val changed = assessed(result(root), 1, "draft")
+        assert(changed("status").str == "Unknown")
+        assert(changed("reasons").render().contains("No recorded input for urn:demo:read"))
+      }
+    }
+    "an observation on a new revision without supporting details stays visible and unqualified" in {
+      copy { root =>
+        edit(root, rules)(
+          _ + "\ndemo:import mc:outcome \"failed\" ; mc:revision \"later\" ; mc:evidence demo:failure .\n"
+        )
+        val item = assessed(result(root), 1, "import")
+        assert(item("status").str == "Unknown")
+        assert(item("outcome").str == "Failed")
+        assert(item("revision").str == "later")
+      }
+    }
+  }
+
   "Planning scenarios" - {
     "reversing alternatives preserves their identities and conclusions" in {
       val a = result(example)

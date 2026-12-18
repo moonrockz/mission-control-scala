@@ -76,6 +76,7 @@ laikaInputs := {
     "src/test/resources/features/impact.feature",
     "examples/account/.mission-control/dictionary/terms.ttl",
     "examples/account/.mission-control/impact/planning.ttl",
+    "examples/account/.mission-control/impact/evidence.ttl",
     "examples/account/scenarios/all-accounts.yaml",
     "examples/account/scenarios/publishing-only.yaml",
     "examples/account/.mission-control/impact/publishing.ttl"

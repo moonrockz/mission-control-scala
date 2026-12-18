@@ -37,6 +37,11 @@ The publishing-only rule preserves both. Each forecast requires both
 publishing routes to check identity. The baseline still has no result for
 the import job. [Follow the paths and try a different rule](docs/planning.md).
 
+Look under **Prior evidence** to [see which results still apply](docs/planning.md#decide-which-results-still-apply).
+The drafting review still applies to the publishing-only proposal. Both
+alternatives preserve the independent check that reopening a draft keeps
+its text. The local assessment grants no approval.
+
 Use [save and reopen](docs/planning.md#keep-the-original-forecast) to
 keep both forecasts in a separate local directory. Reassess them against
 new results and inspect the original gap, a failed check and a successful

@@ -1,0 +1,33 @@
+@prefix mc: <https://moonrockz.github.io/mission-control#> .
+@prefix demo: <urn:demo:> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Fictional local policy for each claim.
+demo:draft mc:acceptsProducer demo:reviewer .
+demo:editor mc:acceptsProducer demo:checks .
+demo:verifiedIdentity mc:relatedCheck demo:preserveText, demo:draft .
+demo:preserveText rdfs:label "Reopening a draft preserves its text" ;
+    mc:acceptsProducer demo:checks ;
+    mc:outcome "passed" ; mc:revision "sample-1" ; mc:evidence demo:text-check .
+
+# Historical results declare which subjects and inputs they covered.
+demo:draft-review mc:forSubject demo:draft ; mc:revision "sample-1" ;
+    mc:producer demo:reviewer ;
+    mc:recordedInput demo:draft-input, demo:account-input, demo:condition-input .
+demo:editor-check mc:forSubject demo:editor ; mc:producer demo:checks ;
+    mc:recordedInput demo:editor-input, demo:publish-input, demo:account-input, demo:condition-input .
+demo:text-check mc:forSubject demo:preserveText ; mc:producer demo:checks ;
+    mc:recordedInput demo:text-input .
+
+demo:draft-input mc:subject demo:draft ;
+    mc:digest "sha256:5a1225884f914beb0a7cd4559c5e1e3e0880fdf67ae13104ef6080f7789c6857" .
+demo:account-input mc:subject <urn:mc:vocab#Account> ;
+    mc:digest "sha256:90cb2a4ebf8420a533a9432c300aea75c82cf423523e18139af1f562fb1da7b9" .
+demo:condition-input mc:subject demo:verifiedIdentity ;
+    mc:digest "sha256:5cc9316bf6792b4e39cb3cf90b3cde27265000584f3fa6ffd84922bab212ac68" .
+demo:editor-input mc:subject demo:editor ;
+    mc:digest "sha256:259c6b7cbf63c5eb3ec23c302b7e508e6143dc69b1018c6b7635cd08fab29d57" .
+demo:publish-input mc:subject demo:publish ;
+    mc:digest "sha256:1202cc02aec816839f02afb0fdd5cce73ab372dd82c1886bb3bf0e1fafbf4987" .
+demo:text-input mc:subject demo:preserveText ;
+    mc:digest "sha256:51f18809b6d216cfc5b3ed3f83be160f0e9159f0b0618163def024d30f9f5401" .

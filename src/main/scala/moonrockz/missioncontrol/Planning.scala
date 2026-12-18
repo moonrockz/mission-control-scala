@@ -1,7 +1,5 @@
 package moonrockz.missioncontrol
 
-import moonrockz.rdf.Iri
-
 private final case class Scenario(
     id: String,
     revision: String,
@@ -29,7 +27,12 @@ private final case class Finding(
     path: Vector[Dependency],
     gap: Option[String]
 )
-private final case class Forecast(scenario: Scenario, target: Subject, findings: Vector[Finding])
+private final case class Forecast(
+    scenario: Scenario,
+    target: Subject,
+    findings: Vector[Finding],
+    assessments: Vector[Assessment] = Vector.empty
+)
 private final case class Plan(
     baseline: String,
     condition: Subject,
@@ -61,24 +64,8 @@ private object Planning:
       throw IllegalArgumentException(s"Unknown planning IRI: ${id.iri}")
     )
     val condition = lookup(conditionId)
-    val properties = Set("scope", "accessRule", "route", "allowsWithout", "actor", "requires")
-      .map(name => WorkspaceGraph.iri(WorkspaceGraph.ns + name))
-    val links = workspace.dataset.named.valuesIterator
-      .flatMap(_.triples)
-      .filter(t => properties.contains(t.predicate))
-      .toSet
-      .groupMap(t => (t.subject, t.predicate))(_.obj)
-    def ids(subject: Id, property: String): Vector[Id] =
-      val key = (WorkspaceGraph.iri(subject.iri), WorkspaceGraph.iri(WorkspaceGraph.ns + property))
-      links
-        .getOrElse(key, Set.empty)
-        .iterator
-        .map {
-          case value: Iri => Id(value.value)
-          case _ => throw IllegalArgumentException(s"${subject.iri}: $property requires an IRI")
-        }
-        .toVector
-        .sortBy(_.iri)
+    val facts = PlanningFacts(workspace)
+    import facts.ids
     val scope = ids(conditionId, "scope") match
       case Vector(one) => lookup(one)
       case _ => throw IllegalArgumentException(s"${conditionId.iri}: expected one planning scope")
@@ -106,13 +93,9 @@ private object Planning:
         case Some(path) => unresolved(scope.id, path)
 
     // Requirements already in force are baseline facts, never a consequence of a proposal.
-    val requires = WorkspaceGraph.iri(WorkspaceGraph.ns + "requires")
-    val previous = links.keysIterator
-      .collect {
-        case (subject: Iri, `requires`)
-            if ids(Id(subject.value), "requires").contains(conditionId) =>
-          lookup(Id(subject.value))
-      }
+    val previous = facts
+      .requiring(conditionId)
+      .map(lookup)
       .flatMap(root => paths(workspace.conditionScope(root)).keysIterator)
       .toSet
     def check(id: Id, route: Boolean): Check =
@@ -142,6 +125,7 @@ private object Planning:
       )
     val checks = access.map(check(_, false)) ++ routes.map(check(_, true))
 
+    val evidence = EvidenceAssessment(workspace, facts, conditionId, checks, gaps)
     def evaluate(scenario: Scenario): Forecast =
       val target = lookup(scenario.at)
       require(
@@ -165,5 +149,5 @@ private object Planning:
           else Prediction.Unchanged
         Finding(c, prediction, affected.getOrElse(c.id, Vector.empty), gap)
       }
-      Forecast(scenario, target, findings)
+      Forecast(scenario, target, findings, evidence.assess(findings, newlyRequired))
     Plan(workspace.baseline, condition, scope, checks, scenarios.map(evaluate))

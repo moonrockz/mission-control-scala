@@ -38,12 +38,26 @@ private object ForecastHistory:
         }
       }
     }
+    val evidence = before.forecasts.zip(after.forecasts).flatMap { (a, b) =>
+      val prior = a.assessments.map(item => item.subject -> item).toMap
+      val current = b.assessments.map(item => item.subject -> item).toMap
+      (prior.keySet ++ current.keySet).toVector.sortBy(_.iri).flatMap { id =>
+        val oldItem = prior.get(id)
+        val newItem = current.get(id)
+        Option.when(oldItem != newItem) {
+          val from = oldItem.fold("Unassessed")(_.status.toString)
+          val to =
+            newItem.fold("Unassessed")(item => s"${item.status}  ${item.reasons.mkString(", ")}")
+          s"${b.scenario.id}  ${id.iri}  Evidence $from -> $to"
+        }
+      }
+    }
     val scope =
       Option.when(before.scope != after.scope)("Scope details changed for " + after.scope.id.iri)
     val condition = Option.when(before.condition != after.condition)(
       "Condition details changed for " + after.condition.id.iri
     )
-    val result = checks ++ effects ++ scope ++ condition
+    val result = checks ++ effects ++ evidence ++ scope ++ condition
     if result.nonEmpty then result
     else Vector("Baseline changed. Check details and predictions unchanged.")
 

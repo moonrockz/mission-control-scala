@@ -25,6 +25,10 @@ private object ForecastCodec:
   private given ReadWriter[Prediction] = readwriter[String].bimap(_.toString, Prediction.valueOf)
   private given ReadWriter[Check] = macroRW
   private given ReadWriter[Finding] = macroRW
+  private given ReadWriter[Applicability] =
+    readwriter[String].bimap(_.toString, Applicability.valueOf)
+  private given ReadWriter[InputComparison] = macroRW
+  private given ReadWriter[Assessment] = macroRW
   private given ReadWriter[Forecast] = macroRW
   private given ReadWriter[Plan] = macroRW
 

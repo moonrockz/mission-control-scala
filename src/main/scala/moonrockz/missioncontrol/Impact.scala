@@ -59,6 +59,20 @@ final class Workspace(
     )
     .toMap
 
+  private lazy val requirements = edges
+    .filter(e => dependencyPredicates(e.predicate))
+    .groupMap(_.subject)(_.prerequisite)
+
+  // A prior result depends on every prerequisite, including paths outside the shortest explanation.
+  private[missioncontrol] def prerequisites(subject: Id): Set[Id] =
+    val seen = mutable.Set(subject)
+    val queue = mutable.Queue(subject)
+    while queue.nonEmpty do
+      requirements.getOrElse(queue.dequeue(), Vector.empty).foreach { id =>
+        if seen.add(id) then queue.enqueue(id)
+      }
+    seen.toSet
+
   private def resolve(term: String): Either[Problem, Subject] =
     subjects.get(Id(term)) match
       case Some(subject) => Right(subject)

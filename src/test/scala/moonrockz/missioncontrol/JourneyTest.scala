@@ -91,3 +91,19 @@ class ImpactSteps extends ScalaDsl with EN:
     val job = plan("baseline")("checks").arr.find(_("id").str == "urn:demo:import").get
     assert(job("subject")("observation") == ujson.Null)
   }
+
+  private def evidence(index: Int, subject: String) =
+    plan("forecasts")(index)("assessments").arr.find(_("subject").str == s"urn:demo:$subject").get
+
+  Then("only the publication alternative preserves the drafting review") { () =>
+    assert(evidence(0, "draft")("status").str == "Reassess")
+    assert(evidence(1, "draft")("status").str == "Applies")
+  }
+  Then("both alternatives preserve the independent text check") { () =>
+    assert((0 to 1).forall(i => evidence(i, "preserveText")("status").str == "Applies"))
+  }
+  Then("the prior editor pass needs reassessment for each proposal") { () =>
+    for i <- 0 to 1 do
+      assert(evidence(i, "editor")("outcome").str == "Passed")
+      assert(evidence(i, "editor")("status").str == "Reassess")
+  }

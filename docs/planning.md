@@ -37,6 +37,50 @@ The bank account has a different IRI and no dependency on this Account.
 describe earlier checks. To know whether the import job enforces the new rule,
 you still need a result for that route and those inputs.
 
+## Decide which results still apply
+
+Read **Prior evidence** under each forecast. For the sample proposals,
+the earlier drafting review depends on what Account means. The independent
+text check only covers reopening a saved draft.
+
+| Earlier result | All accounts | Publishing only |
+| --- | --- | --- |
+| Review of drafting permissions | Reassess | Applies |
+| Editor pass | Reassess | Reassess |
+| Import check | Missing | Missing |
+| Draft text preserved | Applies | Applies |
+
+**Applies** means the declared inputs match, the proposed edit leaves them
+alone and the local policy accepts the producer for that subject.
+**Reassess** names a change or a producer the policy no longer accepts.
+**Missing** means there is no prior result. **Unknown** identifies a gap
+such as an absent policy or an unresolved dependency.
+
+An earlier failure can still describe the same inputs. Read its outcome
+separately. The route counts describe observations in the baseline. They
+cannot establish that a proposal will work. A review can stay in the same
+scope and still need repeating if the reviewer loses authority.
+
+## Try a change to the review
+
+Use a disposable copy of the example. Run the comparison again after
+each of the following edits.
+
+1. Change the Account definition in the
+   [publishing graph](../examples/account/.mission-control/impact/publishing.ttl).
+   Keep the identifier. The publishing-only proposal now flags the review
+   because the meaning of Account changed. The text check still applies.
+2. Restore the definition. In the [evidence file](../examples/account/.mission-control/impact/evidence.ttl),
+   change only the drafting rule's `mc:acceptsProducer` from `demo:reviewer`
+   to `demo:other`. The review now needs repeating because of policy.
+   The recorded inputs still match.
+
+Add `--json` to inspect each forecast's `assessments`. Follow the
+`reference`, `producer`, `acceptedProducers` and `reasons`. The `inputs`
+array compares recorded and current digests by subject IRI. The proposal's
+effect appears in the reasons. The `reviewImpact` field in a prediction
+only describes the proposed rule's effect on the review scope.
+
 ## Try a narrower rule
 
 Save this YAML as `editor.yaml` outside the workspace.

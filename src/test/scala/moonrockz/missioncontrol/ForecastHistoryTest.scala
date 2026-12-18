@@ -97,6 +97,30 @@ class ForecastHistoryTest extends Test[Any]:
         assert(f.reopen(1) == first)
       }
     }
+    "withdraw producer acceptance without changing the saved review or input digests" in {
+      fixture { f =>
+        val original = f.save()
+        val rules = f.root.resolve(".mission-control/impact/evidence.ttl")
+        Files.writeString(
+          rules,
+          Files
+            .readString(rules)
+            .replace("acceptsProducer demo:reviewer", "acceptsProducer demo:other")
+        )
+        val later = f.version(f.assess())
+        def review(version: ujson.Value) = version("plan")("forecasts")(1)("assessments").arr
+          .find(_("subject").str == "urn:demo:draft")
+          .get
+        val prior = review(f.version(original))
+        assert(prior("status").str == "Applies")
+        assert(review(later)("status").str == "Reassess")
+        assert(review(later)("inputs") == prior("inputs"))
+        assert(review(later)("reference") == prior("reference"))
+        assert(later("changes").render().contains("Policy does not accept urn:demo:reviewer"))
+        assert(f.reopen(1) == original)
+        assert(f.version(f.reopen(2)) == later)
+      }
+    }
     "reject a stale writer and leave the winning record intact" in {
       fixture { f =>
         f.save()
