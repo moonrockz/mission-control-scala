@@ -2,10 +2,12 @@
 
 This initial inventory tracks the [Mission Control reference revision](https://github.com/moonrockz/mission-control/tree/d4fe18a90aa725dc6a84b3b60e3e72f0c7f32944) and [Moonbase Scala roadmap](https://github.com/moonrockz/moonbase/blob/82c4668eff6bfda7f2bf172f584350aa36d031b4/kb/plans/scala-ports.md). The impact query is new work against the suite's [engineering requirements](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-erd.md). No existing consumer has switched implementations.
 
+## Available capabilities and remaining work
+
 | Area | What runs in Scala | Remaining scope |
 | --- | --- | --- |
 | Local impact analysis | CLI and JSON report over explicit RDF dependencies, selected RACI assignments, baseline route coverage and review references | Scenario edits, saved forecasts, replay, trust policy, combined scorecards and the rest of the [suite test plan](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-tests.md) |
-| Dictionary and knowledge | Local Turtle input and selected vocabulary extensions | Built-in and installed vocabulary layers, Markdown ingestion, validation, provenance and scoring parity |
+| Dictionary and knowledge | RDF Scala datasets, RDF4J Turtle input, explicit Markdown requirement maps and dictionary subproperties | Built-in and installed vocabulary layers, general Markdown ingestion, validation, provenance and scoring parity |
 | Repository tools | Deferred | OpenSpec, factory bundles, port status, lock changes and cross-language diagnostics |
 | Project CLI | Deferred | Register, list, validate, report invalid documents and reopen persisted state |
 | Headless JVM server | Deferred | Moon-Lander hosting and configuration, concurrent authorization checks, restart, cancellation and cleanup |
@@ -14,6 +16,6 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 
 ## Verification limits
 
-The Kyo tests cover graph traversal, input failures, ambiguity, evidence counts and stable comparison. The Cucumber-Scala binding runs two scenarios from the same local workspace. Their tags point to related product requirements and do not certify complete fulfillment. The sample evidence, review and people are fictional.
+The Kyo tests cover requirement declarations, planned checks, revision-bound claims, graph traversal, input failures, ambiguity, evidence counts and stable comparison. The Cucumber-Scala binding runs two scenarios from the same local workspace. Their tags point to related product requirements and do not certify complete fulfillment. The sample evidence, review and people are fictional.
 
 Use the same fixture and identifiers for future cross-language checks. Keep test outcomes, target, implementation revision and fixture digest together. A successful Scala query alone establishes no MoonBit parity. Packaging has been exercised locally on macOS with JDK 25, Scala 3.9.0 and sbt 2.1.2. Other environments remain unverified.

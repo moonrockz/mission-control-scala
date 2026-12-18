@@ -1,6 +1,7 @@
 package moonrockz.missioncontrol
 
 import scala.collection.mutable
+import moonrockz.rdf.Dataset
 
 /** Stable RDF identity. Labels are only for display and interactive selection. */
 final case class Id(iri: String) derives CanEqual
@@ -13,6 +14,10 @@ enum Outcome:
 
 final case class Observation(outcome: Outcome, revision: String, evidence: Id)
 final case class Dependency(subject: Id, predicate: Id, prerequisite: Id, source: String)
+enum Trace:
+  case Requirement, PlannedCheck
+  case ImplementationClaim(revision: String, evidence: String, limits: Option[String])
+
 final case class Subject(
     id: Id,
     label: String,
@@ -21,7 +26,8 @@ final case class Subject(
     observation: Option[Observation] = None,
     review: Option[Id] = None,
     roles: Map[Role, Vector[Id]] = Map.empty,
-    source: Option[String] = None
+    source: Option[String] = None,
+    trace: Option[Trace] = None
 )
 
 final case class Effect(subject: Subject, path: Vector[Dependency])
@@ -39,6 +45,7 @@ final case class Problem(message: String, candidates: Vector[Subject] = Vector.e
 /** Reverse traversal follows declared links only. It never equates matching labels. */
 final class Workspace(
     val baseline: String,
+    val dataset: Dataset,
     val subjects: Map[Id, Subject],
     edges: Vector[Dependency],
     gaps: Vector[Gap]

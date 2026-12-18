@@ -20,7 +20,7 @@ object Main:
       case name :: folder :: terms
           if (name == "impact" && terms.size == 1) || (name == "compare" && terms.size == 2) =>
         try
-          TurtleWorkspace.read(Path.of(folder)).map {
+          WorkspaceReader.read(Path.of(folder)).map {
             case Left(problem)    => error(problem, 1)
             case Right(workspace) =>
               workspace.compare(terms.toVector) match

@@ -6,7 +6,7 @@ Explore the consequences of changing a requirement before editing it. This first
 
 ## Try the Account journey
 
-With a JDK and sbt 2, run the following from the repository root. The first build downloads the pinned dependencies. The staged CLI works offline with a JVM alone. Keep the JAR and its adjacent `lib/` folder together.
+With a JDK, Git and sbt 2, run the following from the repository root. The first build fetches the pinned [RDF Scala](https://github.com/moonrockz/rdf-scala) source revision and downloads dependencies. The staged CLI works offline with a JVM alone. Keep the JAR and its adjacent `lib/` folder together.
 
 ```sh
 sbt test
@@ -21,6 +21,28 @@ A product owner wants to require a verified identity before publication. Would c
 - A bank account has the same label and a different identifier. It appears in neither scope.
 
 The example contains fictional observations. The comparison identifies potential impact. It cannot prove that access will change or that a test passed for a hypothetical edit.
+
+## Trace a suite requirement
+
+Which checks should you revisit if you change `impact-3`? With a local
+[Mission Control Suite](https://github.com/moonrockz/mission-control-suite)
+checkout beside this one, run the staged CLI from the repository root.
+
+```sh
+java -jar target/mission-control/mission-control.jar impact ../mission-control-suite impact-3
+```
+
+Follow the two paths in the [requirement map](https://github.com/moonrockz/mission-control-suite/blob/ccdcb0da100712b239710f0e462b3b39830f0fa8/kb/requirements/requirement-impact-map.md).
+
+| Product requirement | Engineering requirement | Planned check |
+| --- | --- | --- |
+| impact-3 | impact-eng-3 | Case 3, challenge reuse |
+| impact-3 | impact-eng-4 | Case 4, inspect the scorecards |
+
+Both cases are plans. Neither row tells you whether a check ran. Try
+`catalog-1` in place of `impact-3` to see a separate implementation claim,
+the revision it covers and its limits. Use the [input guide](docs/impact.md)
+to diagnose an unknown identifier or a broken relationship.
 
 ## Inspect one concept
 
