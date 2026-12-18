@@ -31,11 +31,12 @@ lazy val root = project
     excludeDependencies += ExclusionRule(organization = "org.openjdk.jmh"),
     libraryDependencies ++= Seq(
       "io.getkyo" %% "kyo-core" % kyoVersion,
+      "io.github.moonrockz" %% "eventing-jsonl" % "0.7.0",
       "org.snakeyaml" % "snakeyaml-engine" % "2.10",
       "org.commonmark" % "commonmark-ext-gfm-tables" % "0.26.0",
       "org.eclipse.rdf4j" % "rdf4j-rio-turtle" % "5.2.2",
       "org.slf4j" % "slf4j-nop" % "2.0.17",
-      "com.lihaoyi" %% "ujson" % "4.3.2",
+      "com.lihaoyi" %% "upickle" % "4.3.2",
       "io.getkyo" %% "kyo-test-runner" % kyoVersion % Test,
       "io.cucumber" %% "cucumber-scala" % "8.39.8" % Test
     )

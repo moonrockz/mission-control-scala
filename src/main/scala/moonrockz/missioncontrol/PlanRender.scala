@@ -10,7 +10,9 @@ private object PlanRender:
 
   private def name(c: Check): String = c.subject.fold(c.id.iri)(_.label)
 
-  def json(plan: Plan): String =
+  def json(plan: Plan): String = report(plan).render()
+
+  def report(plan: Plan): Obj =
     val checks = plan.checks.map { c =>
       Obj(
         "id" -> c.id.iri,
@@ -59,7 +61,7 @@ private object PlanRender:
         "checks" -> Arr.from(checks)
       ),
       "forecasts" -> Arr.from(forecasts)
-    ).render()
+    )
 
   def text(plan: Plan): String =
     val lines = Vector.newBuilder[String]

@@ -6,16 +6,16 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 
 | Area | What runs in Scala | Remaining scope |
 | --- | --- | --- |
-| Local impact analysis | CLI and JSON report over explicit RDF dependencies, selected RACI assignments, baseline route coverage and review references. Two read-only scenarios can require the same condition at different subjects | General rule edits, saved forecasts, replay, trust policy, combined scorecards and the rest of the [suite test plan](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-tests.md) |
+| Local impact analysis | CLI and JSON report over explicit RDF dependencies, selected RACI assignments, baseline route coverage and review references. Two read-only scenarios can require the same condition at different subjects | General rule edits, trust policy, combined scorecards and the rest of the [suite test plan](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-tests.md) |
 | Dictionary and knowledge | RDF Scala datasets, RDF4J Turtle input, explicit Markdown requirement maps and dictionary subproperties | Built-in and installed vocabulary layers, general Markdown ingestion, validation, provenance and scoring parity |
 | Repository tools | Deferred | OpenSpec, factory bundles, port status, lock changes and cross-language diagnostics |
 | Project CLI | Deferred | Register, list, validate, report invalid documents and reopen persisted state |
 | Headless JVM server | Deferred | Moon-Lander hosting and configuration, concurrent authorization checks, restart, cancellation and cleanup |
-| Event history and workflows | Read-only graph queries | Integrate the Moonrockz eventing model for saved decisions, user-visible history and delivery workflows |
+| Event history and workflows | Eventing JSONL 0.7.0 stores [local forecast history](planning.md#keep-the-original-forecast) with version checks on append | External evidence availability, saved decisions and delivery workflows |
 | Web, desktop and extensions | Deferred | Preserve user journeys, evaluate optional guest runtimes and verify permissions |
 
 ## Verification limits
 
-The Kyo tests cover requirement declarations, planned checks, revision-bound claims, graph traversal, input failures, ambiguity, evidence counts and stable comparison. The Cucumber-Scala binding runs three scenarios from the same local workspace. Their tags point to related product requirements and do not certify complete fulfillment. The sample evidence, review and people are fictional.
+The Kyo tests cover requirement declarations, planned checks, revision-bound claims, graph traversal, input failures, ambiguity, evidence counts, stable comparison and forecast replay. The Cucumber-Scala binding runs three scenarios from the same local workspace. Their tags point to related product requirements and do not certify complete fulfillment. The sample evidence, review and people are fictional.
 
 Use the same fixture and identifiers for future cross-language checks. Keep test outcomes, target, implementation revision and fixture digest together. A successful Scala query alone establishes no MoonBit parity. Packaging has been exercised locally on macOS with JDK 25, Scala 3.9.0 and sbt 2.1.2. Other environments remain unverified.

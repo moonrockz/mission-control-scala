@@ -37,6 +37,11 @@ The publishing-only rule preserves both. Each forecast requires both
 publishing routes to check identity. The baseline still has no result for
 the import job. [Follow the paths and try a different rule](docs/planning.md).
 
+Use [save and reopen](docs/planning.md#keep-the-original-forecast) to
+keep both forecasts in a separate local directory. Reassess them against
+new results and inspect the original gap, a failed check and a successful
+retry independently. The ordinary `plan` command leaves no history.
+
 ## Trace a suite requirement
 
 Which checks should you revisit if you change `impact-3`? With a local

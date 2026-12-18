@@ -88,8 +88,84 @@ local edits to its inputs. The reader checks both scenarios again after
 loading the workspace. Retry if the files changed during capture. This
 check cannot guarantee an atomic filesystem snapshot.
 
-Build cost remains unknown. The command neither saves a history nor makes
-an approval or evidence reuse decision.
+Build cost remains unknown. The CLI makes no approval or evidence reuse decision.
+
+## Keep the original forecast
+
+Use `plan` to explore freely. To keep a comparison, give `save` a new
+directory outside the workspace. Its parent must already exist. The example
+below uses a disposable copy so you can change the fictional results safely.
+
+```sh
+demo=$(mktemp -d)
+cp -R examples/account "$demo/work"
+jar=target/mission-control/mission-control.jar
+java -jar "$jar" save "$demo/work" \
+  "$demo/work/scenarios/all-accounts.yaml" \
+  "$demo/work/scenarios/publishing-only.yaml" "$demo/history"
+java -jar "$jar" reopen "$demo/history" 1
+```
+
+Version 1 has one observed route and one pass. The import job still has
+no result. You can close the CLI, edit the YAML files or move the workspace.
+Reopening needs only the saved directory. Omit the number for the latest
+version. A different pair of proposals needs its own directory.
+
+## Compare a failure with a retry
+
+In the same shell, add a fictional failed import check to the copy and
+reassess the saved proposals.
+
+```sh
+rules="$demo/work/.mission-control/impact/publishing.ttl"
+cp "$rules" "$demo/original.ttl"
+cat >> "$rules" <<'TTL'
+
+demo:import mc:outcome "failed" ;
+    mc:revision "sample-2" ; mc:evidence demo:failure .
+TTL
+java -jar "$jar" reassess "$demo/work" "$demo/history"
+```
+
+Version 2 shows **2/2 observed, 1 passed**. Both routes have results.
+Only the editor passed. Replace the failure in the copy with a passing retry
+for the same revision.
+
+```sh
+cp "$demo/original.ttl" "$rules"
+cat >> "$rules" <<'TTL'
+
+demo:import mc:outcome "passed" ;
+    mc:revision "sample-2" ; mc:evidence demo:retry .
+TTL
+java -jar "$jar" reassess "$demo/work" "$demo/history"
+java -jar "$jar" history "$demo/history"
+java -jar "$jar" reopen "$demo/history" 2 --json
+```
+
+Version 3 shows two passes. Version 2 still names the failed attempt.
+Restore the original Turtle file and reassess again to see the previous
+evidence marked unavailable in the new comparison. The CLI only compares
+declared observations. It never fetches an evidence IRI or checks whether
+a referenced file still exists.
+
+## Understand the saved record
+
+Reassessment reads the current workspace and uses the original scenario
+IDs, edits and assumptions. If a proposed rule already applies, the forecast
+shows its remaining effect. An unchanged baseline returns the latest version
+without appending. If another writer wins, reopen and retry.
+
+Add `--json` for the `https://moonrockz.github.io/schemas/mission-control/forecast-history/1`
+report. Each entry in `versions` includes a number, baseline digest, route
+counts and changes since the preceding version. A single-version command
+also returns the full `plan` report.
+
+Only `save` and `reassess` write planning events. Keep the entire
+[Eventing](https://github.com/moonrockz/eventing-scala) JSONL directory
+private. It contains the forecast details and references in recoverable
+form. The CLI reads the full history into memory. Use small, trusted local
+histories. An unreadable log stops replay. The CLI never repairs it automatically.
 
 ## Next steps
 

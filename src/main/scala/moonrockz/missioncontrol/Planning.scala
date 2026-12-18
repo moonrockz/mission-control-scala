@@ -42,7 +42,11 @@ private final case class Plan(
   * expectation list is independent of the dependency paths so a missing path stays visible.
   */
 private object Planning:
-  def compare(workspace: Workspace, scenarios: Vector[Scenario]): Plan =
+  def compare(
+      workspace: Workspace,
+      scenarios: Vector[Scenario],
+      reassessing: Boolean = false
+  ): Plan =
     require(
       scenarios.size == 2 && scenarios.map(_.id).distinct.size == 2,
       "Use two distinct scenario IDs"
@@ -144,7 +148,10 @@ private object Planning:
         context.contains(target.id),
         s"${target.id.iri} is outside the scope of ${conditionId.iri}"
       )
-      require(!previous(target.id), s"${target.id.iri} already requires ${conditionId.iri}")
+      require(
+        reassessing || !previous(target.id),
+        s"${target.id.iri} already requires ${conditionId.iri}"
+      )
       val affected = paths(workspace.conditionScope(target))
       val newlyRequired = affected.keySet -- previous
       val findings = checks.map { c =>

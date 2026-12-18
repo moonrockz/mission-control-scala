@@ -7,7 +7,11 @@ object Main:
   private val usage = """mission-control impact WORKSPACE CONCEPT [--json]
                         |mission-control compare WORKSPACE FIRST SECOND [--json]
                         |mission-control plan WORKSPACE FIRST.yaml SECOND.yaml [--json]
-                        |Use full IRIs in scenarios. All commands are read-only.""".stripMargin
+                        |mission-control save WORKSPACE FIRST.yaml SECOND.yaml STORE [--json]
+                        |mission-control reopen STORE [VERSION] [--json]
+                        |mission-control history STORE [--json]
+                        |mission-control reassess WORKSPACE STORE [--json]
+                        |Only save and reassess write history. Choose a new directory outside the workspace.""".stripMargin
 
   final case class Output(status: Int, text: String)
 
@@ -16,8 +20,26 @@ object Main:
     val command = if json then args.dropRight(1) else args
     def error(problem: Problem, code: Int) =
       Output(code, if json then Render.errorJson(problem) else Render.errorText(problem))
+    def history(action: => Either[Problem, String] < Sync): Output < Sync =
+      try action.map(_.fold(error(_, 1), Output(0, _)))
+      catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
     command match
-      case List("--help")                      => Output(0, usage)
+      case List("--help")             => Output(0, usage)
+      case List("history", directory) =>
+        history(ForecastHistory.show(Path.of(directory), false, None, json))
+      case "reopen" :: directory :: version if version.size <= 1 =>
+        history(ForecastHistory.show(Path.of(directory), true, version.headOption, json))
+      case List("reassess", folder, directory) =>
+        history(ForecastHistory.reassess(Path.of(folder), Path.of(directory), json))
+      case List("save", folder, first, second, directory) =>
+        history {
+          val root = Path.of(folder)
+          val store = Path.of(directory)
+          ScenarioReader.compare(Path.of(first), Path.of(second))(WorkspaceReader.read(root)).map {
+            case Left(problem) => Left(problem)
+            case Right(plan)   => ForecastHistory.save(root, store, Vector.empty, plan, json)
+          }
+        }
       case List("plan", folder, first, second) =>
         try
           val root = Path.of(folder)

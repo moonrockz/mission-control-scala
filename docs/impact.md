@@ -71,7 +71,7 @@ to the workspace. Moving a document or renaming an endpoint changes its IRI.
 - `difference` includes the roots in each set and lists the IRIs unique to each scope. It is null for a single query. `workspaceGaps` includes unresolved relationships anywhere in the loaded graph.
 - A successful analysis exits 0, even with gaps. Invalid input data or unreadable files exit 1. Invalid arguments, ambiguous labels and unknown subjects exit 2. Errors go to standard error. The CLI writes no workspace data.
 
-The `compare` command varies the starting subject. Use [planning scenarios](planning.md) to predict the effects of requiring a condition at different points. Saved forecasts, historical evidence replay and automatic review reuse are future work.
+The `compare` command varies the starting subject. Use [planning scenarios](planning.md) to predict the effects of requiring a condition at different points. [Save both forecasts](planning.md#keep-the-original-forecast) to compare later results. Automatic review reuse remains future work.
 
 ## Next steps
 
