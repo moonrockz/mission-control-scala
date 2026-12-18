@@ -1,4 +1,17 @@
 Feature: Explore a requirement change without editing the workspace
+  Scenario: Decide which measure tells us if a customer reached a person in time
+    Given the local Harbor Desk example
+    When I compare "First reply time" with "First human reply time"
+    Then only the first measure affects the first reply report
+    And only the second measure affects the Premium promise
+    And both measures affect the decision to continue the pilot
+
+  Scenario: Let a bot reply without counting it as a person
+    Given the local Harbor Desk example
+    When I compare "Bot" with "Human agent"
+    Then either sender can affect first reply time
+    And only the person can affect first human reply time and the Premium promise
+
   @impact-1 @impact-2
   Scenario: Compare an account-wide change to a publication-only change
     Given the local Account example

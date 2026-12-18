@@ -4,13 +4,45 @@
 
 Explore the consequences of changing a requirement before editing it. This first JVM CLI traces explicitly declared dependencies in a local RDF workspace and compares the scope of two possible changes.
 
-## Try the Account journey
+## Did Jo get help in time?
+
+Harbor Desk is a fictional support service. Its Premium plan promises a reply
+from a person within five minutes. Jo reports a missing lamp. A bot answers
+in eight seconds. A person joins the chat and replies seven minutes after
+Jo's first message. The dashboard looks good, but Jo waited two minutes
+longer than promised.
+
+Maya, the product owner, wants to know which measure the team should use
+to check that promise. Compare the two definitions before changing the report.
 
 With a JDK, Git and sbt 2, run the following from the repository root. The first build fetches the pinned [RDF Scala](https://github.com/moonrockz/rdf-scala) source revision and downloads dependencies. The staged CLI works offline with a JVM alone. Keep the JAR and its adjacent `lib/` folder together.
 
 ```sh
 sbt test
 sbt stage
+java -jar target/mission-control/mission-control.jar compare examples/harbor-desk 'First reply time' 'First human reply time'
+```
+
+- **First reply time** feeds the first reply report. Either a person or a bot can send that reply.
+- **First human reply time** determines whether Harbor Desk kept its Premium promise. A person can use an AI draft. The reply counts when they send it.
+- **Review the bot pilot** appears in both lists. Maya needs both measures to spot a fast greeting that hides a long wait.
+
+Try comparing the senders. Which one reaches the Premium promise?
+
+```sh
+java -jar target/mission-control/mission-control.jar compare examples/harbor-desk 'Bot' 'Human agent'
+```
+
+Follow the paths from the [dictionary](examples/harbor-desk/.mission-control/dictionary/terms.ttl)
+through the [chat dependencies](examples/harbor-desk/.mission-control/impact/live-chat.ttl).
+Only the human agent reaches the promise. The CLI traces these links.
+The times come from the story. The CLI reads no chat logs and runs no bot.
+
+## Account regression example
+
+Keep using this separate workspace to explore publishing rules and saved forecasts.
+
+```sh
 java -jar target/mission-control/mission-control.jar compare examples/account 'urn:mc:vocab#Account' urn:demo:publish
 ```
 
@@ -92,7 +124,7 @@ Read the [workspace and query contract](docs/impact.md), the [portable journey c
 
 ## Build the documentation
 
-Run `sbt laikaSite` from the repository root and open `target/docs/site/index.html`. Laika uses this page, the guides under `docs/`, and the linked Account examples.
+Run `sbt laikaSite` from the repository root and open `target/docs/site/index.html`. Laika uses this page, the guides under `docs/`, and the linked Harbor Desk and Account examples.
 
 ## Show interface changes in pull requests
 

@@ -73,6 +73,8 @@ laikaInputs := {
   import laika.ast.Path.Root
   val base = baseDirectory.value
   val assets = List(
+    "examples/harbor-desk/.mission-control/dictionary/terms.ttl",
+    "examples/harbor-desk/.mission-control/impact/live-chat.ttl",
     "src/test/resources/features/impact.feature",
     "examples/account/.mission-control/dictionary/terms.ttl",
     "examples/account/.mission-control/impact/planning.ttl",

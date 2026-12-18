@@ -17,7 +17,7 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 ## Verification limits
 
 - The Kyo tests cover requirement declarations, planned checks, revision-bound claims, graph traversal, input failures, ambiguity, evidence counts, stable comparison and forecast replay.
-- The Cucumber-Scala binding runs four scenarios from the same local workspace. Their tags point to related product requirements and do not certify complete fulfillment.
+- The Cucumber-Scala binding runs two Harbor Desk scenarios and four Account regression scenarios. The Account tags point to related product requirements and do not certify complete fulfillment.
 - The sample evidence, review and people are fictional.
 
 Use the same fixture and identifiers for future cross-language checks. Keep test outcomes, target, implementation revision and fixture digest together. A successful Scala query alone establishes no MoonBit parity. Packaging has been exercised locally on macOS with JDK 25, Scala 3.9.0 and sbt 2.1.2. Other environments remain unverified.
