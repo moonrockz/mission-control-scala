@@ -6,7 +6,7 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 
 | Area | What runs in Scala | Remaining scope |
 | --- | --- | --- |
-| Local impact analysis | CLI and JSON report over explicit RDF dependencies, selected RACI assignments, baseline route coverage and review references. Two scenarios compare [evidence applicability](planning.md#decide-which-results-still-apply) using local input digests and accepted producers | General rule edits, authenticated identity, combined scorecards and the rest of the [suite test plan](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-tests.md) |
+| Local impact analysis | CLI and JSON report over explicit RDF dependencies, [RACI assignments and their sources](planning.md#find-who-investigates-the-gap), baseline route coverage and review references. Two scenarios compare [evidence applicability](planning.md#decide-which-results-still-apply) using local input digests and accepted producers | General rule edits, authenticated identity, combined scorecards and the rest of the [suite test plan](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-tests.md) |
 | Dictionary and knowledge | RDF Scala datasets, RDF4J Turtle input, explicit Markdown requirement maps and dictionary subproperties | Built-in and installed vocabulary layers, general Markdown ingestion, validation, provenance and scoring parity |
 | Repository tools | Deferred | OpenSpec, factory bundles, port status, lock changes and cross-language diagnostics |
 | Project CLI | Deferred | Register, list, validate, report invalid documents and reopen persisted state |

@@ -9,6 +9,7 @@ object Main:
                         |mission-control plan WORKSPACE FIRST.yaml SECOND.yaml [--json]
                         |mission-control save WORKSPACE FIRST.yaml SECOND.yaml STORE [--json]
                         |mission-control reopen STORE [VERSION] [--json]
+                        |mission-control gap STORE VERSION CHECK_IRI [--workspace WORKSPACE] [--compare] [--json]
                         |mission-control history STORE [--json]
                         |mission-control reassess WORKSPACE STORE [--json]
                         |Only save and reassess write history. Choose a new directory outside the workspace.""".stripMargin
@@ -24,7 +25,25 @@ object Main:
       try action.map(_.fold(error(_, 1), Output(0, _)))
       catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
     command match
-      case List("--help")             => Output(0, usage)
+      case List("--help")                                    => Output(0, usage)
+      case "gap" :: directory :: version :: check :: options =>
+        val compare = options.lastOption.contains("--compare")
+        val workspace = if compare then options.dropRight(1) else options
+        workspace match
+          case Nil =>
+            history(GapView.inspect(Path.of(directory), version, Id(check), None, compare, json))
+          case List("--workspace", root) =>
+            history(
+              GapView.inspect(
+                Path.of(directory),
+                version,
+                Id(check),
+                Some(Path.of(root)),
+                compare,
+                json
+              )
+            )
+          case _ => error(Problem(usage), 2)
       case List("history", directory) =>
         history(ForecastHistory.show(Path.of(directory), false, None, json))
       case "reopen" :: directory :: version if version.size <= 1 =>

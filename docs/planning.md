@@ -155,6 +155,52 @@ no result. You can close the CLI, edit the YAML files or move the workspace.
 Reopening needs only the saved directory. Omit the number for the latest
 version. A different pair of proposals needs its own directory.
 
+## Find who investigates the gap
+
+Use the saved history from the previous step. The number selects a version
+and the full check IRI selects the gap. Keep both in the command so a
+newer result cannot move your selection.
+
+```sh
+java -jar "$jar" gap "$demo/history" 1 urn:demo:import
+java -jar "$jar" gap "$demo/history" 1 urn:demo:import --compare
+```
+
+The first command shows the missing result and both proposals. Each RACI
+assignment lists the file that declared it. The rule reference points to
+the subject of the check. A vacant role reads `unassigned`. If an older
+record has an assignee without a saved source, it reads `source unavailable`.
+
+| Role | Who | What they do |
+| --- | --- | --- |
+| Responsible | Publishing team | Investigate the missing import check |
+| Accountable | Product owner | Decide how to proceed |
+| Consulted | Support | Advise on the effects on users |
+| Informed | Authors | Receive the outcome |
+
+The second command restores the full comparison. A `>` marks the selected
+check in the baseline and both forecasts. The CLI sends no messages and
+grants no authority. You can inspect a missing or failed route result or
+an unresolved baseline rule.
+
+### Check for a newer result
+
+Repeat this command after changing the disposable copy in the next section.
+
+```sh
+java -jar "$jar" gap "$demo/history" 1 urn:demo:import --workspace "$demo/work" --compare
+```
+
+The preview uses the saved proposals against the current workspace. It
+reports any new result, changed assignments or removal from scope while
+keeping version 1 selected. An unavailable workspace leaves the saved
+comparison readable. Only `reassess` records the update.
+
+Omit `--workspace` to inspect the history alone. If it contains a newer
+version, the CLI shows the latest status alongside the original gap.
+Append `--json` for the selected IRI, assignments, sources and notices.
+Include `--compare` before `--json` to include the full saved plan.
+
 ## Compare a failure with a retry
 
 In the same shell, add a fictional failed import check to the copy and

@@ -42,10 +42,16 @@ The drafting review still applies to the publishing-only proposal. Both
 alternatives preserve the independent check that reopening a draft keeps
 its text. The local assessment grants no approval.
 
+## Revisit a saved comparison
+
 Use [save and reopen](docs/planning.md#keep-the-original-forecast) to
 keep both forecasts in a separate local directory. Reassess them against
 new results and inspect the original gap, a failed check and a successful
 retry independently. The ordinary `plan` command leaves no history.
+
+[Follow the import gap](docs/planning.md#find-who-investigates-the-gap)
+to the people who can investigate and decide. Preview a newer result
+without losing your place in the saved comparison.
 
 ## Trace a suite requirement
 

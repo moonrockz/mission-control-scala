@@ -73,13 +73,15 @@ private object WorkspaceGraph:
           values(predicate).collect { case literal: Literal => literal.lexical }.sorted.headOption
         val label =
           text(skos + "prefLabel").orElse(text(rdfs + "label")).getOrElse(id.iri)
-        val roles = Role.values.toVector.flatMap { role =>
-          val agents =
-            values(ns + role.toString.toLowerCase(java.util.Locale.ROOT))
-              .map(resource)
-              .sortBy(_.iri)
+        val roleSources = Role.values.toVector.flatMap { role =>
+          val predicate = ns + role.toString.toLowerCase(java.util.Locale.ROOT)
+          val agents = rows
+            .filter(_.predicate == predicate)
+            .groupMap(row => resource(row.value))(_.source)
+            .map((agent, sources) => agent -> sources.distinct.sorted)
           Option.when(agents.nonEmpty)(role -> agents)
         }.toMap
+        val roles = roleSources.map((role, agents) => role -> agents.keys.toVector.sortBy(_.iri))
         val observation = single("outcome").map { v =>
           val outcome = lexical(v) match
             case "passed" => Outcome.Passed
@@ -128,7 +130,8 @@ private object WorkspaceGraph:
           single("review").map(resource),
           roles,
           single("source").map(lexical),
-          trace
+          trace,
+          roleSources
         )
       }
       .toMap

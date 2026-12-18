@@ -24,6 +24,10 @@ class ForecastHistoryTest extends Test[Any]:
       cmd("save", root.toString, left.toString, right.toString, where.toString)
     def assess() = cmd("reassess", root.toString, store.toString)
     def reopen(n: Int) = cmd("reopen", store.toString, n.toString)
+    def gap(options: String*) =
+      val output = cmd((List("gap", store.toString, "1", "urn:demo:import") ++ options)*)
+      require(output.status == 0, output.text)
+      ujson.read(output.text)
     def history() = cmd("history", store.toString)
     def version(out: Main.Output) =
       require(out.status == 0, out.text)
@@ -49,6 +53,107 @@ class ForecastHistoryTest extends Test[Any]:
       Using.resource(Files.walk(home)) { paths =>
         paths.iterator.asScala.toVector.reverse.foreach(p => Files.delete(p))
       }
+
+  "Inspect a saved gap" - {
+    "show every role and its exact sources, keeping multiple people and repeated declarations" in {
+      fixture { f =>
+        val extra = f.root.resolve(".mission-control/impact/extra.ttl")
+        Files.writeString(
+          extra,
+          """@prefix mc: <https://moonrockz.github.io/mission-control#> .
+          |@prefix demo: <urn:demo:> .
+          |demo:import mc:responsible demo:publishing-team, demo:backup .
+          |""".stripMargin
+        )
+        val original = f.version(f.save())
+        Files.delete(extra)
+        val gap = f.gap()
+        assert(gap("selected").str == "urn:demo:import")
+        assert(gap("subject")("source").str == "kb/routes.md#route-2")
+        val raci = gap("roles")
+        val team = raci("Responsible")("assignments")
+        assert(
+          team.arr.map(_("agent").str).toList == List("urn:demo:backup", "urn:demo:publishing-team")
+        )
+        val sources =
+          List(".mission-control/impact/extra.ttl", ".mission-control/impact/publishing.ttl")
+        assert(team(0)("sources").arr.map(_.str).toList == sources.take(1))
+        assert(team(1)("sources").arr.map(_.str).toList == sources)
+        for (role, agent) <- List(
+            "Accountable" -> "product-owner",
+            "Consulted" -> "support",
+            "Informed" -> "authors"
+          )
+        do
+          val assignment = raci(role)("assignments")(0)
+          assert(assignment("agent").str == "urn:demo:" + agent)
+          assert(assignment("sources").arr.map(_.str).toList == sources.drop(1))
+        assert(gap("alternatives").arr.size == 2)
+        assert(!gap.obj.contains("plan"))
+        assert(f.gap("--compare")("plan") == original("plan"))
+      }
+    }
+    "retain the original vacancy while previewing a new result without writing" in {
+      fixture { f =>
+        Files.writeString(f.rules, f.original.replace("mc:responsible demo:publishing-team ;", ""))
+        val saved = f.version(f.save())
+        val before = Files.readString(f.log)
+        val compact = f.gap()
+        assert(compact("roles")("Responsible")("vacant").bool)
+        assert(compact("roles")("Responsible")("assignments").arr.isEmpty)
+        f.supply("passed", "retry")
+        val returned = f.gap("--workspace", f.root.toString, "--compare")
+        assert(returned("version").num == 1)
+        assert(returned("plan") == saved("plan"))
+        assert(returned("roles") == compact("roles"))
+        assert(returned("selected") == compact("selected"))
+        assert(returned("reason").str == "No observed result")
+        assert(returned("notices").render().contains("Passed at sample-2"))
+        assert(returned("notices").render().contains("Assignments changed for Responsible"))
+        assert(returned("notices").render().contains("reassess"))
+        assert(Files.readString(f.log) == before)
+        assert(f.version(f.assess())("version").num == 2)
+        Files.delete(f.rules)
+        val pinned = f.gap("--compare")
+        assert(pinned("latestVersion").num == 2)
+        assert(pinned("notices").render().contains("Saved version 2"))
+        assert(pinned("plan") == saved("plan"))
+        assert(f.cmd("gap", f.store.toString, "2", "urn:demo:import").status == 1)
+      }
+    }
+    "explain a failed check and handle scope changes or unavailable workspace data" in {
+      fixture { f =>
+        f.supply("failed", "attempt")
+        val saved = f.version(f.save())
+        assert(f.gap()("reason").str.contains("Failed at sample-2"))
+        val planning = f.root.resolve(".mission-control/impact/planning.ttl")
+        Files.writeString(planning, Files.readString(planning).replace(", demo:import", ""))
+        assert(
+          f.gap("--workspace", f.root.toString)("notices").render().contains("no longer in scope")
+        )
+        Files.writeString(planning, "not valid Turtle")
+        val offline = f.gap("--workspace", f.root.toString, "--compare")
+        assert(offline("notices").render().contains("Workspace unavailable"))
+        assert(offline("plan") == saved("plan"))
+      }
+    }
+    "reject invalid selections without falling back to the latest version or a label" in {
+      fixture { f =>
+        f.save()
+        val original = Files.readString(f.log)
+        for (version, id) <- List(
+            "0" -> "urn:demo:import",
+            "2" -> "urn:demo:import",
+            "1" -> "Import job",
+            "1" -> "urn:demo:editor",
+            "1" -> "urn:demo:read"
+          )
+        do assert(f.cmd("gap", f.store.toString, version, id).status == 1)
+        assert(f.cmd("gap", f.store.toString, "1", "urn:demo:import", "--unknown").status == 2)
+        assert(Files.readString(f.log) == original)
+      }
+    }
+  }
 
   "Saved forecasts" - {
     "preserve both saved alternatives, a failure, a passing retry and withdrawn evidence" in {

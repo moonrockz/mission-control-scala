@@ -117,30 +117,35 @@ private object ForecastHistory:
       .map(_.flatMap { plans =>
         number match
           case None      => Right(render(plans, Option.when(latest)(plans.size), json))
-          case Some(raw) =>
-            raw.toIntOption
-              .filter(i => i > 0 && i <= plans.size)
-              .toRight(Problem(s"Choose a saved version from 1 to ${plans.size}"))
-              .map(i => render(plans, Some(i), json))
+          case Some(raw) => version(raw, plans.size).map(i => render(plans, Some(i), json))
+      })
+
+  def version(raw: String, count: Int): Either[Problem, Int] =
+    raw.toIntOption
+      .filter(i => i > 0 && i <= count)
+      .toRight(Problem(s"Choose a saved version from 1 to $count"))
+
+  /** Evaluate the saved inputs without writing. Only reassess may append this result. */
+  def preview(root: Path, saved: Plan): Either[Problem, Plan] < Sync =
+    WorkspaceReader
+      .read(root)
+      .map(_.flatMap { workspace =>
+        if workspace.baseline == saved.baseline then Right(saved)
+        else
+          try
+            Right(Planning.compare(workspace, saved.forecasts.map(_.scenario), reassessing = true))
+          catch
+            case NonFatal(e) => Left(Problem("Cannot reassess saved scenarios. " + e.getMessage))
       })
 
   def reassess(root: Path, directory: Path, json: Boolean): Either[Problem, String] < Sync =
     ForecastStore.load(directory).map {
       case Left(problem) => Left(problem)
       case Right(prior)  =>
-        WorkspaceReader.read(root).map {
-          case Left(problem)                                                 => Left(problem)
-          case Right(workspace) if workspace.baseline == prior.last.baseline =>
+        preview(root, prior.last).map {
+          case Left(problem)                                       => Left(problem)
+          case Right(plan) if plan.baseline == prior.last.baseline =>
             Right(render(prior, Some(prior.size), json))
-          case Right(workspace) =>
-            try
-              val next = Planning.compare(
-                workspace,
-                prior.head.forecasts.map(_.scenario),
-                reassessing = true
-              )
-              save(root, directory, prior, next, json)
-            catch
-              case NonFatal(e) => Left(Problem("Cannot reassess saved scenarios. " + e.getMessage))
+          case Right(plan) => save(root, directory, prior, plan, json)
         }
     }

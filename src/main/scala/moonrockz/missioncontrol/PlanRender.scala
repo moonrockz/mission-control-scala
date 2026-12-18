@@ -86,7 +86,8 @@ private object PlanRender:
       "forecasts" -> Arr.from(forecasts)
     )
 
-  def text(plan: Plan): String =
+  def text(plan: Plan, selected: Option[Id] = None): String =
+    def mark(c: Check) = if selected.contains(c.id) then "> " else "  "
     val lines = Vector.newBuilder[String]
     lines += s"Baseline ${plan.baseline}"
     lines += s"${plan.scope.label}  <${plan.scope.id.iri}>"
@@ -104,7 +105,8 @@ private object PlanRender:
       }
       val prior = if c.previouslyRequired then "  Already required in baseline" else ""
       val actor = if c.actors.isEmpty then "" else c.actors.map(_.iri).mkString(" (", ", ", ")")
-      lines += s"  ${name(c)}$actor  $state$prior"
+      lines += s"${mark(c)}${name(c)}$actor  $state$prior"
+      if c.hasGap then lines += s"    Gap  ${c.id.iri}"
       if c.path.nonEmpty then lines += s"    ${path(c.path)}"
       c.subject.foreach { subject =>
         subject.source.foreach(src => lines += s"    Source  $src")
@@ -123,7 +125,7 @@ private object PlanRender:
       s.assumptions.foreach(a => lines += s"  Assume  $a")
       f.findings.foreach { finding =>
         val c = finding.check
-        lines += s"  ${name(c)}  ${finding.prediction}"
+        lines += s"${mark(c)}${name(c)}  ${finding.prediction}"
         finding.gap.foreach(reason => lines += s"    $reason")
         if finding.path.nonEmpty then lines += s"    ${path(finding.path)}"
         c.subject

@@ -20,7 +20,10 @@ private final case class Check(
     allowsWithout: Boolean,
     previouslyRequired: Boolean,
     gap: Option[String]
-)
+):
+  def hasGap: Boolean = gap.isDefined ||
+    (route && !subject.flatMap(_.observation).exists(_.outcome == Outcome.Passed))
+
 private final case class Finding(
     check: Check,
     prediction: Prediction,

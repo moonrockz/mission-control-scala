@@ -27,7 +27,8 @@ final case class Subject(
     review: Option[Id] = None,
     roles: Map[Role, Vector[Id]] = Map.empty,
     source: Option[String] = None,
-    trace: Option[Trace] = None
+    trace: Option[Trace] = None,
+    roleSources: Map[Role, Map[Id, Vector[String]]] = Map.empty
 )
 
 final case class Effect(subject: Subject, path: Vector[Dependency])
