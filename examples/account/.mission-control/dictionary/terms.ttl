@@ -1,0 +1,12 @@
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix mc: <https://moonrockz.org/mission-control#> .
+@prefix demo: <urn:demo:> .
+
+<urn:bank:Account> a skos:Concept ;
+    skos:definition "A financial account held at a bank."@en ;
+    skos:prefLabel "Account"@en .
+
+demo:BatchRoute rdfs:subClassOf mc:PublishingRoute .
+
+demo:usesConcept rdfs:subPropertyOf mc:depends-on .

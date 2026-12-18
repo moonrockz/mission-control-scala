@@ -1,0 +1,40 @@
+package moonrockz.missioncontrol
+
+import java.nio.file.{InvalidPathException, Path}
+import kyo.{<, AllowUnsafe, Sync}
+
+object Main:
+  private val usage = """mission-control impact WORKSPACE CONCEPT [--json]
+                        |mission-control compare WORKSPACE FIRST SECOND [--json]
+                        |Use a full IRI or an unambiguous label. Both commands are read-only.""".stripMargin
+
+  final case class Output(status: Int, text: String)
+
+  def execute(args: List[String]): Output < Sync =
+    val json = args.lastOption.contains("--json")
+    val command = if json then args.dropRight(1) else args
+    def error(problem: Problem, code: Int) =
+      Output(code, if json then Render.errorJson(problem) else Render.errorText(problem))
+    command match
+      case List("--help") => Output(0, usage)
+      case name :: folder :: terms
+          if (name == "impact" && terms.size == 1) || (name == "compare" && terms.size == 2) =>
+        try
+          TurtleWorkspace.read(Path.of(folder)).map {
+            case Left(problem)    => error(problem, 1)
+            case Right(workspace) =>
+              workspace.compare(terms.toVector) match
+                case Left(problem)     => error(problem, 2)
+                case Right(comparison) =>
+                  Output(0, if json then Render.json(comparison) else Render.text(comparison))
+          }
+        catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
+      case _ => error(Problem(usage), 2)
+
+  def main(args: Array[String]): Unit =
+    import AllowUnsafe.embrace.danger
+    val result = Sync.Unsafe.evalOrThrow(execute(args.toList))
+    if result.status == 0 then println(result.text)
+    else
+      System.err.println(result.text)
+      sys.exit(result.status)

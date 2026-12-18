@@ -1,0 +1,144 @@
+package moonrockz.missioncontrol
+
+import kyo.AllowUnsafe.embrace.danger
+import kyo.Sync
+import kyo.test.*
+import java.nio.file.{Files, Path}
+import scala.util.Using
+import scala.jdk.CollectionConverters.*
+
+class ImpactTest extends Test[Any]:
+  private def run(args: String*) = Sync.Unsafe.evalOrThrow(Main.execute(args.toList))
+
+  private def workspace[A](turtle: String)(test: Path => A): A =
+    val dir = Files.createTempDirectory("impact-test-")
+    try
+      val data = Files.createDirectories(dir.resolve(".mission-control/impact"))
+      Files.writeString(
+        data.resolve("test.ttl"),
+        """@prefix mc: <https://moonrockz.org/mission-control#> .
+        |@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+        |@prefix x: <urn:test:> .
+        |""".stripMargin + turtle
+      )
+      test(dir)
+    finally
+      Using.resource(Files.walk(dir)) { paths =>
+        paths.iterator.asScala.toVector.reverse.foreach(p => Files.delete(p))
+      }
+
+  "Impact analysis" - {
+    "labels are ambiguous, IRIs are authoritative" in {
+      val result = run("impact", "examples/account", "Account", "--json")
+      assert(result.status == 2)
+      val ids = ujson.read(result.text)("candidates").arr.map(_("id").str).toList
+      assert(ids == List("urn:bank:Account", "urn:mc:vocab#Account"))
+      val bank = run("impact", "examples/account", "urn:bank:Account")
+      assert(bank.text.contains("Show balance"))
+      assert(!bank.text.contains("Publish"))
+    }
+
+    "a cycle and a diamond yield one shortest path and no self-impact" in {
+      workspace("""x:a rdfs:label "A"; mc:depends-on x:d .
+                   x:b mc:depends-on x:a .
+                   x:c mc:depends-on x:a .
+                   x:d mc:depends-on x:c, x:b .""") { dir =>
+        val data = ujson.read(run("impact", dir.toString, "A", "--json").text)
+        val results = data("reports")(0)("dependents").arr
+        assert(results.map(_("id").str).toList == List("urn:test:b", "urn:test:c", "urn:test:d"))
+        assert(results.last("path")(0)("subject").str == "urn:test:b")
+      }
+    }
+
+    "a disconnected reference remains unknown and the valid path survives" in {
+      workspace("""x:a rdfs:label "A" .
+                   x:b mc:depends-on x:a .
+                   x:c mc:depends-on x:missing .
+                   x:d mc:unresolvedTerm "Account" .""") { dir =>
+        val result = ujson.read(run("impact", dir.toString, "A", "--json").text)
+        assert(result("workspaceGaps").arr.length == 2)
+        assert(result("reports")(0)("dependents").arr.size == 1)
+      }
+    }
+
+    "a failed route counts as observed while a planned route does not" in {
+      workspace("""x:a rdfs:label "A" .
+                   x:b a mc:PublishingRoute; mc:depends-on x:a; mc:outcome "failed";
+                     mc:revision "v1"; mc:evidence x:log .
+                   x:c a mc:PublishingRoute; mc:depends-on x:a .""") { dir =>
+        val result = ujson.read(run("impact", dir.toString, "A", "--json").text)
+        val counts = result("reports")(0)("baselineRoutes")
+        assert(counts("total").num == 2)
+        assert(counts("observed").num == 1)
+        assert(counts("passed").num == 0)
+      }
+    }
+
+    "reject an outcome without provenance" in {
+      workspace("""x:a a mc:PublishingRoute; mc:outcome "passed" .""") { dir =>
+        val result = run("impact", dir.toString, "urn:test:a")
+        assert(result.status == 1)
+        assert(result.text.contains("revision and evidence"))
+      }
+    }
+
+    "the same inputs give identical JSON and an uncommitted change changes the baseline" in {
+      workspace("""x:a rdfs:label "A" .""") { dir =>
+        def report = run("impact", dir.toString, "A", "--json").text
+        val before = report
+        assert(before == report)
+        Files.writeString(
+          dir.resolve(".mission-control/impact/test.ttl"),
+          "\nx:b mc:depends-on x:a .",
+          java.nio.file.StandardOpenOption.APPEND
+        )
+        assert(ujson.read(before)("baseline").str != ujson.read(report)("baseline").str)
+      }
+    }
+
+    "invalid Turtle names the file and fails closed" in {
+      workspace("x:a rdfs:label") { dir =>
+        val result = run("impact", dir.toString, "urn:test:a")
+        assert(result.status == 1)
+        assert(result.text.contains("test.ttl"))
+      }
+    }
+
+    "nested dictionary schemes and transitive property extensions retain source paths" in {
+      workspace("""x:a rdfs:label "A" . x:b x:uses x:a .""") { dir =>
+        val folder = Files.createDirectories(dir.resolve(".mission-control/dictionary/frameworks"))
+        Files.writeString(
+          folder.resolve("properties.ttl"),
+          """
+          @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+          <urn:test:uses> rdfs:subPropertyOf <urn:test:relies> .
+          <urn:test:relies> rdfs:subPropertyOf <https://moonrockz.org/mission-control#depends-on> .
+          <urn:test:c> <https://moonrockz.org/mission-control#unresolvedTerm> "Account" .
+        """
+        )
+        val result = ujson.read(run("impact", dir.toString, "A", "--json").text)
+        assert(result("reports")(0)("dependents")(0)("id").str == "urn:test:b")
+        assert(
+          result("workspaceGaps")(0)(
+            "source"
+          ).str == ".mission-control/dictionary/frameworks/properties.ttl"
+        )
+      }
+    }
+
+    "reversing a comparison swaps its scopes without changing the baseline" in {
+      def compare(a: String, b: String) =
+        ujson.read(run("compare", "examples/account", a, b, "--json").text)
+      val forward = compare("urn:mc:vocab#Account", "urn:demo:publish")
+      val reverse = compare("urn:demo:publish", "urn:mc:vocab#Account")
+      assert(forward("baseline") == reverse("baseline"))
+      assert(forward("reports")(0) == reverse("reports")(1))
+      assert(forward("difference")("onlyFirst") == reverse("difference")("onlySecond"))
+    }
+
+    "empty and invalid requests fail" in {
+      assert(run().status == 2)
+      assert(run("impact", "examples/account", "unknown").status == 2)
+      assert(run("impact", "missing-workspace", "Account").status == 1)
+    }
+  }

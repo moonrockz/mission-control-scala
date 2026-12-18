@@ -1,0 +1,31 @@
+@prefix mc: <https://moonrockz.org/mission-control#> .
+@prefix demo: <urn:demo:> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+demo:read rdfs:label "Read private posts" ;
+    demo:usesConcept <urn:mc:vocab#Account> ;
+    mc:source "kb/access.md#access-1" .
+demo:draft rdfs:label "Save drafts" ;
+    demo:usesConcept <urn:mc:vocab#Account> ;
+    mc:source "kb/access.md#access-2" ;
+    mc:review demo:draft-review .
+demo:publish rdfs:label "Publish" ;
+    demo:usesConcept <urn:mc:vocab#Account> ;
+    mc:source "kb/access.md#access-3" .
+demo:editor a mc:PublishingRoute ;
+    rdfs:label "Editor" ;
+    mc:depends-on demo:publish ;
+    mc:source "kb/routes.md#route-1" ;
+    mc:outcome "passed" ; mc:revision "sample-1" ; mc:evidence demo:editor-check .
+demo:import a demo:BatchRoute ;
+    rdfs:label "Import job" ;
+    mc:depends-on demo:publish ;
+    mc:source "kb/routes.md#route-2" ;
+    mc:responsible demo:publishing-team ; mc:accountable demo:product-owner ;
+    mc:consulted demo:support ; mc:informed demo:authors .
+demo:balance rdfs:label "Show balance" ;
+    demo:usesConcept <urn:bank:Account> ;
+    mc:source "kb/access.md#access-4" .
+<urn:mc:vocab#Account> a rdfs:Class ;
+    rdfs:comment "The record of one user in one instance. An Account can have verified external identities and can name one Individual. It needs neither."@en ;
+    rdfs:label "Account"@en .
