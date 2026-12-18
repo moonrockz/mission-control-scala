@@ -1,0 +1,207 @@
+package moonrockz.missioncontrol
+
+import kyo.AllowUnsafe.embrace.danger
+import kyo.Sync
+import kyo.test.*
+import java.nio.file.{Files, Path}
+import scala.util.Using
+import scala.jdk.CollectionConverters.*
+
+class PlanningTest extends Test[Any]:
+  private val example = Path.of("examples/account")
+  private val rules = ".mission-control/impact/publishing.ttl"
+  private val planning = ".mission-control/impact/planning.ttl"
+  private val left = "scenarios/all-accounts.yaml"
+  private val right = "scenarios/publishing-only.yaml"
+
+  private def copy[A](test: Path => A): A =
+    val root = Files.createTempDirectory("planning-")
+    try
+      Using.resource(Files.walk(example)) { paths =>
+        paths.iterator.asScala.foreach { file =>
+          val dest = root.resolve(example.relativize(file))
+          if Files.isDirectory(file) then Files.createDirectories(dest) else Files.copy(file, dest)
+        }
+      }
+      test(root)
+    finally
+      Using.resource(Files.walk(root)) { paths =>
+        paths.iterator.asScala.toVector.reverse.foreach(p => Files.delete(p))
+      }
+
+  private def edit(root: Path, path: String)(change: String => String): Unit =
+    val file = root.resolve(path)
+    Files.writeString(file, change(Files.readString(file)))
+
+  private def run(root: Path, first: String = left, second: String = right) =
+    Sync.Unsafe.evalOrThrow(
+      Main.execute(
+        List(
+          "plan",
+          root.toString,
+          root.resolve(first).toString,
+          root.resolve(second).toString,
+          "--json"
+        )
+      )
+    )
+
+  private def result(root: Path, first: String = left, second: String = right) =
+    val output = run(root, first, second)
+    require(output.status == 0, output.text)
+    ujson.read(output.text)
+
+  private def finding(plan: ujson.Value, index: Int, id: String) =
+    plan("forecasts")(index)("predictions").arr.find(_("id").str == s"urn:demo:$id").get
+
+  "Planning scenarios" - {
+    "reversing alternatives preserves their identities and conclusions" in {
+      val a = result(example)
+      val b = result(example, right, left)
+      assert(a("baseline") == b("baseline"))
+      assert(a("forecasts").arr.toList == b("forecasts").arr.reverse.toList)
+      assert(a("forecasts")(0)("revision") != a("forecasts")(1)("revision"))
+      assert(!a.render().contains("urn:bank:Account"))
+      assert(finding(a, 0, "draft")("reviewImpact").str == "Reassess")
+      assert(finding(a, 1, "draft")("reviewImpact").str == "No change in scope")
+      assert(
+        finding(a, 0, "import")("path").arr.map(_("subject").str).toList == List(
+          "urn:demo:publish",
+          "urn:demo:import"
+        )
+      )
+      assert(a("forecasts").arr.forall(_("buildCost") == ujson.Null))
+    }
+    "editing an alternative changes only its forecast and revision" in {
+      copy { root =>
+        val a = result(root)
+        edit(root, left)(_.replace("urn:mc:vocab#Account", "urn:demo:publish"))
+        val b = result(root)
+        assert(a("baseline") == b("baseline"))
+        assert(a("forecasts")(1) == b("forecasts")(1))
+        assert(a("forecasts")(0)("revision") != b("forecasts")(0)("revision"))
+        assert(finding(b, 0, "draft")("prediction").str == "Preserved")
+        assert(finding(b, 0, "editor")("prediction").str == "Required")
+        edit(root, left)(_.replace("immediately", "after migration"))
+        val c = result(root)
+        assert(b("forecasts")(0)("revision") != c("forecasts")(0)("revision"))
+        assert(b("forecasts")(1) == c("forecasts")(1))
+      }
+    }
+    "a scenario edit during workspace capture requests a retry" in {
+      copy { root =>
+        val comparison = ScenarioReader.compare(root.resolve(left), root.resolve(right)) {
+          edit(root, left)(_.replace("immediately", "after migration"))
+          WorkspaceReader.read(root)
+        }
+        val result = Sync.Unsafe.evalOrThrow(comparison)
+        assert(result.left.exists(_.message.contains("Retry the comparison")))
+      }
+    }
+    "local edits appear in both forecasts without publishing or changing the workspace" in {
+      copy { root =>
+        val a = result(root)
+        edit(root, rules)(_.replace("The record of one user", "Locally edited definition"))
+        val source = Files.readString(root.resolve(rules))
+        val b = result(root)
+        val revision = b("baseline")("revision")
+        assert(a("baseline")("revision") != revision)
+        assert(b("baseline")("scope")("definition").str.startsWith("Locally edited definition"))
+        assert(b("forecasts").arr.forall(_("baseline") == revision))
+        assert(a("forecasts")(0)("revision") == b("forecasts")(0)("revision"))
+        assert(Files.readString(root.resolve(rules)) == source)
+      }
+    }
+    "missing permissions and missing dependencies remain unknown for the affected user" in {
+      copy { root =>
+        edit(root, planning)(
+          _.replace("demo:read mc:allowsWithout demo:verifiedIdentity ;", "demo:read")
+        )
+        val a = result(root)
+        assert(finding(a, 0, "read")("prediction").str == "Unknown")
+        assert(finding(a, 1, "read")("prediction").str == "Unknown")
+        assert(a.render().contains("Missing access rule for urn:demo:read"))
+        assert(finding(a, 0, "draft")("prediction").str == "Conflict")
+        edit(root, rules)(
+          _.replace(
+            "demo:read rdfs:label \"Read private posts\" ;\n    demo:usesConcept <urn:mc:vocab#Account> ;",
+            "demo:read"
+          )
+        )
+        val b = result(root)
+        assert(b.render().contains("Missing dependency path"))
+        assert(finding(b, 1, "draft")("prediction").str == "Preserved")
+      }
+    }
+    "an unresolved concept leaves other paths intact" in {
+      copy { root =>
+        edit(root, rules)(_ + "\ndemo:read mc:unresolvedTerm \"Account\" .\n")
+        val plan = result(root)
+        assert(finding(plan, 0, "read")("prediction").str == "Unknown")
+        assert(
+          plan("baseline")("checks").arr
+            .find(_("id").str == "urn:demo:read")
+            .get("gap")
+            .str
+            .contains("Missing concept link: Account")
+        )
+        assert(finding(plan, 0, "draft")("prediction").str == "Conflict")
+      }
+    }
+    "a narrower condition at one publishing route leaves the other route unchanged" in {
+      copy { root =>
+        edit(root, right)(_.replace("urn:demo:publish", "urn:demo:editor"))
+        val plan = result(root)
+        assert(finding(plan, 1, "editor")("prediction").str == "Required")
+        assert(finding(plan, 1, "import")("prediction").str == "Unchanged")
+        assert(finding(plan, 0, "import")("prediction").str == "Required")
+      }
+    }
+    "an unresolved alternative path does not inherit a clean shortcut" in {
+      copy { root =>
+        edit(root, rules)(
+          _ + "\ndemo:editor demo:usesConcept <urn:mc:vocab#Account> .\ndemo:publish mc:unresolvedTerm \"publisher\" .\n"
+        )
+        val plan = result(root)
+        assert(finding(plan, 0, "editor")("prediction").str == "Required")
+        assert(finding(plan, 1, "editor")("prediction").str == "Unknown")
+        assert(finding(plan, 1, "editor")("gap").str.contains("publisher"))
+        assert(finding(plan, 1, "read")("prediction").str == "Preserved")
+      }
+    }
+    "coverage links never carry conditions and cycles terminate" in {
+      copy { root =>
+        edit(root, rules)(
+          _ + "\ndemo:publish mc:depends-on demo:editor .\ndemo:read mc:verifies demo:publish .\n"
+        )
+        val plan = result(root)
+        assert(finding(plan, 1, "read")("prediction").str == "Preserved")
+        assert(plan("forecasts")(1)("predictions").arr.length == 4)
+      }
+    }
+    "an existing requirement stays visible and cannot be proposed again" in {
+      copy { root =>
+        edit(root, rules)(_ + "\ndemo:editor mc:requires demo:verifiedIdentity .\n")
+        val plan = result(root)
+        assert(finding(plan, 1, "editor")("prediction").str == "Unchanged")
+        edit(root, right)(_.replace("urn:demo:publish", "urn:demo:editor"))
+        assert(run(root).text.contains("already requires"))
+      }
+    }
+    "reject duplicate IDs, ambiguous labels, unrelated targets and unknown edits" in {
+      copy { root =>
+        assert(run(root, left, left).text.contains("distinct scenario IDs"))
+        val yaml = Files.readString(root.resolve(left))
+        List(
+          yaml.replace("urn:mc:vocab#Account", "Account"),
+          yaml.replace("urn:mc:vocab#Account", "urn:bank:Account"),
+          yaml + "apply: true\n",
+          yaml + "at: urn:demo:publish\n",
+          yaml.replaceAll("(?m)^  - .*\n", "").replace("assumptions:", "assumptions: []")
+        ).foreach { bad =>
+          Files.writeString(root.resolve(left), bad)
+          assert(run(root).status == 1)
+        }
+      }
+    }
+  }

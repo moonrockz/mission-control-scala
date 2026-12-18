@@ -22,6 +22,21 @@ A product owner wants to require a verified identity before publication. Would c
 
 The example contains fictional observations. The comparison identifies potential impact. It cannot prove that access will change or that a test passed for a hypothetical edit.
 
+## Compare two proposed rules
+
+Run the staged CLI against the two scenarios in the example.
+
+```sh
+java -jar target/mission-control/mission-control.jar plan examples/account \
+  examples/account/scenarios/all-accounts.yaml \
+  examples/account/scenarios/publishing-only.yaml
+```
+
+The account-wide rule conflicts with private reading and saving drafts.
+The publishing-only rule preserves both. Each forecast requires both
+publishing routes to check identity. The baseline still has no result for
+the import job. [Follow the paths and try a different rule](docs/planning.md).
+
 ## Trace a suite requirement
 
 Which checks should you revisit if you change `impact-3`? With a local

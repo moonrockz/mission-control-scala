@@ -1,0 +1,6 @@
+id: all-accounts
+assumptions:
+  - Existing accounts must meet the new condition immediately.
+  - A reader or author may have no verified external identity.
+require: urn:demo:verifiedIdentity
+at: urn:mc:vocab#Account

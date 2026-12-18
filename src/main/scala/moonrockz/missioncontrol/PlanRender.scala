@@ -1,0 +1,110 @@
+package moonrockz.missioncontrol
+
+import ujson.{Arr, Bool, Null, Obj, Str}
+
+private object PlanRender:
+  private def review(f: Finding): String = f.prediction match
+    case Prediction.Unknown                        => "Unknown"
+    case Prediction.Conflict | Prediction.Required => "Reassess"
+    case _                                         => "No change in scope"
+
+  private def name(c: Check): String = c.subject.fold(c.id.iri)(_.label)
+
+  def json(plan: Plan): String =
+    val checks = plan.checks.map { c =>
+      Obj(
+        "id" -> c.id.iri,
+        "subject" -> c.subject.map(s => Render.item(s, "review")).getOrElse(Null),
+        "kind" -> (if c.route then "route" else "access"),
+        "actors" -> Arr.from(c.actors.map(i => Str(i.iri))),
+        "allowsWithout" -> (if c.gap.nonEmpty then Null else Bool(c.allowsWithout)),
+        "required" -> (if c.gap.nonEmpty then Null else Bool(c.previouslyRequired)),
+        "scopePath" -> Render.path(c.path),
+        "gap" -> c.gap.map(Str(_)).getOrElse(Null)
+      )
+    }
+    val forecasts = plan.forecasts.map { f =>
+      val s = f.scenario
+      Obj(
+        "id" -> s.id,
+        "revision" -> s.revision,
+        "baseline" -> plan.baseline,
+        "assumptions" -> Arr.from(s.assumptions.map(Str(_))),
+        "edit" -> Obj(
+          "at" -> s.at.iri,
+          "require" -> s.condition.iri,
+          "source" -> f.target.source.map(Str(_)).getOrElse(Null)
+        ),
+        "buildCost" -> Null,
+        "predictions" -> Arr.from(f.findings.map { finding =>
+          Obj(
+            "id" -> finding.check.id.iri,
+            "prediction" -> finding.prediction.toString,
+            "path" -> Render.path(finding.path),
+            "gap" -> finding.gap.map(Str(_)).getOrElse(Null),
+            "reviewImpact" -> finding.check.subject
+              .flatMap(_.review)
+              .map(_ => Str(review(finding)))
+              .getOrElse(Null)
+          )
+        })
+      )
+    }
+    Obj(
+      "schema" -> "https://moonrockz.github.io/schemas/mission-control/plan/1",
+      "baseline" -> Obj(
+        "revision" -> plan.baseline,
+        "scope" -> Render.item(plan.scope, "review"),
+        "condition" -> Render.item(plan.condition, "review"),
+        "checks" -> Arr.from(checks)
+      ),
+      "forecasts" -> Arr.from(forecasts)
+    ).render()
+
+  def text(plan: Plan): String =
+    val lines = Vector.newBuilder[String]
+    lines += s"Baseline ${plan.baseline}"
+    lines += s"${plan.scope.label}  <${plan.scope.id.iri}>"
+    plan.scope.definition.foreach(d => lines += d)
+    lines += s"Condition  ${plan.condition.label}  <${plan.condition.id.iri}>"
+    def path(steps: Vector[Dependency]): String =
+      (steps.head.prerequisite.iri +: steps.map(_.subject.iri)).mkString(" -> ")
+    plan.checks.foreach { c =>
+      val state = c.gap.getOrElse {
+        if c.route then
+          c.subject
+            .flatMap(_.observation)
+            .fold("No observed result")(o => s"${o.outcome} at ${o.revision}  ${o.evidence.iri}")
+        else "Access allowed without this condition"
+      }
+      val prior = if c.previouslyRequired then "  Already required in baseline" else ""
+      val actor = if c.actors.isEmpty then "" else c.actors.map(_.iri).mkString(" (", ", ", ")")
+      lines += s"  ${name(c)}$actor  $state$prior"
+      if c.path.nonEmpty then lines += s"    ${path(c.path)}"
+      c.subject.foreach { subject =>
+        subject.source.foreach(src => lines += s"    Source  $src")
+        if c.route && subject.observation.isEmpty then
+          Role.values.foreach { role =>
+            val assigned = subject.roles.get(role).fold("unassigned")(_.map(_.iri).mkString(", "))
+            lines += s"    $role  $assigned"
+          }
+      }
+    }
+    plan.forecasts.foreach { f =>
+      val s = f.scenario
+      lines += s"\nForecast ${s.id}  ${s.revision}"
+      lines += s"  Require ${plan.condition.label} at ${f.target.label}  <${s.at.iri}>"
+      f.target.source.foreach(src => lines += s"  Source  $src")
+      s.assumptions.foreach(a => lines += s"  Assume  $a")
+      f.findings.foreach { finding =>
+        val c = finding.check
+        lines += s"  ${name(c)}  ${finding.prediction}"
+        finding.gap.foreach(reason => lines += s"    $reason")
+        if finding.path.nonEmpty then lines += s"    ${path(finding.path)}"
+        c.subject
+          .flatMap(_.review)
+          .foreach(id => lines += s"    Review ${id.iri}  ${review(finding)}")
+      }
+    }
+    lines += "\nBuild cost unknown. Forecasts do not establish enforcement or grant approval."
+    lines.result().mkString("\n")

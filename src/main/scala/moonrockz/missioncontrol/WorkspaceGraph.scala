@@ -52,9 +52,9 @@ private object WorkspaceGraph:
     def extensions(root: String, relation: String): Set[String] =
       query.dependents(iri(root), iri(relation)).collect { case i: Iri => i.value } + root
 
-    val dependencyTypes = relations
-      .flatMap(name => extensions(ns + name, rdfs + "subPropertyOf"))
-      .toSet
+    val byRelation =
+      relations.map(name => name -> extensions(ns + name, rdfs + "subPropertyOf")).toMap
+    val dependencyTypes = byRelation.valuesIterator.flatten.toSet
     val routeTypes = extensions(route, rdfs + "subClassOf")
     val gaps = Vector.newBuilder[Gap]
     val edges = Vector.newBuilder[Dependency]
@@ -137,5 +137,6 @@ private object WorkspaceGraph:
       dataset,
       subjects,
       edges.result(),
+      byRelation("depends-on").map(Id(_)),
       gaps.result().distinct.sortBy(g => (g.subject.iri, g.reason, g.source))
     )

@@ -1,0 +1,12 @@
+@prefix mc: <https://moonrockz.github.io/mission-control#> .
+@prefix demo: <urn:demo:> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# Keep expected checks independent of the rules. A missing rule is a gap.
+demo:verifiedIdentity rdfs:label "Verified external identity" ;
+    mc:scope <urn:mc:vocab#Account> ;
+    mc:accessRule demo:read, demo:draft ;
+    mc:route demo:editor, demo:import .
+
+demo:read mc:allowsWithout demo:verifiedIdentity ; mc:actor demo:reader .
+demo:draft mc:allowsWithout demo:verifiedIdentity ; mc:actor demo:author .

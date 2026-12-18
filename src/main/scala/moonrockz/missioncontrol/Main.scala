@@ -6,7 +6,8 @@ import kyo.{<, AllowUnsafe, Sync}
 object Main:
   private val usage = """mission-control impact WORKSPACE CONCEPT [--json]
                         |mission-control compare WORKSPACE FIRST SECOND [--json]
-                        |Use a full IRI or an unambiguous label. Both commands are read-only.""".stripMargin
+                        |mission-control plan WORKSPACE FIRST.yaml SECOND.yaml [--json]
+                        |Use full IRIs in scenarios. All commands are read-only.""".stripMargin
 
   final case class Output(status: Int, text: String)
 
@@ -16,7 +17,16 @@ object Main:
     def error(problem: Problem, code: Int) =
       Output(code, if json then Render.errorJson(problem) else Render.errorText(problem))
     command match
-      case List("--help") => Output(0, usage)
+      case List("--help")                      => Output(0, usage)
+      case List("plan", folder, first, second) =>
+        try
+          val root = Path.of(folder)
+          ScenarioReader.compare(Path.of(first), Path.of(second))(WorkspaceReader.read(root)).map {
+            case Left(problem) => error(problem, 1)
+            case Right(plan)   =>
+              Output(0, if json then PlanRender.json(plan) else PlanRender.text(plan))
+          }
+        catch case e: InvalidPathException => error(Problem(e.getMessage), 2)
       case name :: folder :: terms
           if (name == "impact" && terms.size == 1) || (name == "compare" && terms.size == 2) =>
         try

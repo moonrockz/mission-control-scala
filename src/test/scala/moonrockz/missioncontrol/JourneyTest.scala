@@ -59,3 +59,35 @@ class ImpactSteps extends ScalaDsl with EN:
     assert(job("observation") == ujson.Null)
     assert(job("roles")("Responsible")(0).str == "urn:demo:publishing-team")
   }
+
+  private var plan: ujson.Value = ujson.Null
+  private def predictions(index: Int, ids: String*) =
+    plan("forecasts")(index)("predictions").arr
+      .filter(x => ids.contains(x("id").str))
+      .map(_("prediction").str)
+      .toList
+
+  When("I plan verification for all accounts and for publishing only") { () =>
+    val files = List("all-accounts", "publishing-only").map(id => s"$workspace/scenarios/$id.yaml")
+    val output = Sync.Unsafe.evalOrThrow(Main.execute(List("plan", workspace) ++ files :+ "--json"))
+    require(output.status == 0, output.text)
+    plan = ujson.read(output.text)
+    assert(plan("forecasts").arr.forall(_("baseline") == plan("baseline")("revision")))
+  }
+  Then("the account-wide forecast conflicts with reading and drafting") { () =>
+    assert(predictions(0, "urn:demo:read", "urn:demo:draft") == List("Conflict", "Conflict"))
+  }
+  Then("publication alone preserves both access rules") { () =>
+    assert(predictions(1, "urn:demo:read", "urn:demo:draft") == List("Preserved", "Preserved"))
+  }
+  Then("both forecasts require verification for both publishing routes") { () =>
+    assert(
+      (0 to 1).forall(i =>
+        predictions(i, "urn:demo:editor", "urn:demo:import") == List("Required", "Required")
+      )
+    )
+  }
+  Then("the import result is still missing in the baseline") { () =>
+    val job = plan("baseline")("checks").arr.find(_("id").str == "urn:demo:import").get
+    assert(job("subject")("observation") == ujson.Null)
+  }

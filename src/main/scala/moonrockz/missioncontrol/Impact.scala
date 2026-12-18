@@ -48,6 +48,7 @@ final class Workspace(
     val dataset: Dataset,
     val subjects: Map[Id, Subject],
     edges: Vector[Dependency],
+    dependencyPredicates: Set[Id],
     gaps: Vector[Gap]
 ):
   private val dependents = edges.distinct
@@ -77,7 +78,11 @@ final class Workspace(
       }
       .map(Comparison(baseline, _))
 
-  private def trace(root: Subject): Report =
+  /** Only actual prerequisites propagate a condition. Test coverage and evidence links do not. */
+  private[missioncontrol] def conditionScope(root: Subject): Report =
+    trace(root, edge => dependencyPredicates.contains(edge.predicate))
+
+  private def trace(root: Subject, follow: Dependency => Boolean = _ => true): Report =
     // Enqueue each IRI once. A sorted breadth-first walk selects one reproducible
     // shortest explanation even in a cyclic graph with multiple routes.
     val firstVisit = mutable.Set(root.id)
@@ -86,7 +91,7 @@ final class Workspace(
     while queue.nonEmpty do
       val (id, prefix) = queue.dequeue()
       dependents.getOrElse(id, Vector.empty).foreach { edge =>
-        if firstVisit.add(edge.subject) then
+        if follow(edge) && firstVisit.add(edge.subject) then
           val path = prefix :+ edge
           effects += Effect(subjects(edge.subject), path)
           queue.enqueue((edge.subject, path))

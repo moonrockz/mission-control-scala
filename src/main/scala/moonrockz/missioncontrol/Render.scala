@@ -17,7 +17,7 @@ object Render:
     (p.message +: p.candidates.map(s => s"  ${s.id.iri}  ${s.definition.getOrElse(s.label)}"))
       .mkString("\n")
 
-  private def item(s: Subject): Obj =
+  private[missioncontrol] def item(s: Subject, reviewKey: String = "reviewToReassess"): Obj =
     val data = identity(s)
     s.trace.foreach { kind =>
       data("trace") = kind match
@@ -33,7 +33,7 @@ object Render:
     }
     data("source") = s.source.map(Str(_)).getOrElse(Null)
     data("route") = s.route
-    data("reviewToReassess") = s.review.map(i => Str(i.iri)).getOrElse(Null)
+    data(reviewKey) = s.review.map(i => Str(i.iri)).getOrElse(Null)
     data("roles") = Obj.from(Role.values.toVector.map { role =>
       role.toString -> Arr.from(s.roles.getOrElse(role, Vector.empty).map(i => Str(i.iri)))
     })
@@ -54,20 +54,23 @@ object Render:
         )
       case _ => None
 
+  private[missioncontrol] def path(steps: Vector[Dependency]): Arr =
+    Arr.from(
+      steps.map(e =>
+        Obj(
+          "subject" -> e.subject.iri,
+          "predicate" -> e.predicate.iri,
+          "prerequisite" -> e.prerequisite.iri,
+          "source" -> e.source
+        )
+      )
+    )
+
   def json(c: Comparison): String =
     val results = c.reports.map { r =>
       val effects = r.effects.map { effect =>
         val data = item(effect.subject)
-        data("path") = Arr.from(
-          effect.path.map(e =>
-            Obj(
-              "subject" -> e.subject.iri,
-              "predicate" -> e.predicate.iri,
-              "prerequisite" -> e.prerequisite.iri,
-              "source" -> e.source
-            )
-          )
-        )
+        data("path") = path(effect.path)
         data
       }
       Obj(
