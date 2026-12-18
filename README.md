@@ -1,5 +1,7 @@
 # Mission Control Scala
 
+[Read the guides](https://moonrockz.github.io/mission-control-scala/)
+
 Explore the consequences of changing a requirement before editing it. This first JVM CLI traces explicitly declared dependencies in a local RDF workspace and compares the scope of two possible changes.
 
 ## Try the Account journey
