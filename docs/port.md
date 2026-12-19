@@ -9,6 +9,7 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 | Local impact analysis | CLI and JSON report over explicit RDF dependencies, [RACI assignments and their sources](planning.md#find-who-investigates-the-gap), baseline route coverage and review references. The [baseline scorecards](planning.md#read-the-baseline-scorecards) track scope links and verification. Two scenarios compare [evidence applicability](planning.md#decide-which-results-still-apply) using local input digests and accepted producers | General rule edits, authenticated identity, configurable rubrics and the rest of the [suite test plan](https://github.com/moonrockz/mission-control-suite/blob/548792126a194874b376c205ef9424121565cdf5/kb/requirements/requirement-impact-tests.md) |
 | Dictionary and knowledge | [Named local dictionaries and knowledge bases](impact.md#use-folders-from-other-checkouts), RDF Scala datasets, RDF4J Turtle input, explicit Markdown requirement maps and dictionary subproperties | Built-in and installed vocabulary layers, general Markdown ingestion, validation, provenance and scoring parity |
 | Repository tools | Deferred | OpenSpec, factory bundles, port status, lock changes and cross-language diagnostics |
+| Rego evaluation | Planned | [Compare one policy on the JVM](rego-port.md) using the proposed `moonrockz/rego-scala` engine and pinned MoonBit cases |
 | Project CLI | Deferred | Register, list, validate, report invalid documents and reopen persisted state |
 | Headless JVM server | Deferred | Moon-Lander hosting and configuration, concurrent authorization checks, restart, cancellation and cleanup |
 | Event history and workflows | Eventing JSONL 0.7.0 stores [local forecast history](planning.md#keep-the-original-forecast) with version checks on append | External evidence availability, saved decisions and delivery workflows |
@@ -16,10 +17,10 @@ This initial inventory tracks the [Mission Control reference revision](https://g
 
 ## Proposed work
 
-Two designs are ready for discussion. [Compare the Harbor Desk pilot](harbor-desk-design.md)
+[Compare the Harbor Desk pilot](harbor-desk-design.md)
 follows Maya's decision. [Live workspaces](live-workspaces.md) covers local
-observation and a gradual handoff between MoonBit and Scala. Neither design
-changes the capability inventory above.
+observation and a gradual handoff between MoonBit and Scala. The
+[Rego port](rego-port.md) starts with a missing owner on an accepted decision.
 
 ## Verification limits
 
