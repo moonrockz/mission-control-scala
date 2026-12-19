@@ -77,6 +77,10 @@ Adding the suite checkout makes its requirements queryable alongside Harbor Desk
 
 ### Folder selection options
 
+Run `mission-control compare --help` to check the options available in your installation.
+
+![Terminal help for compare showing the dictionary, knowledge base and JSON options](compare-help.png)
+
 | Option | What it does | Example |
 | --- | --- | --- |
 | `--dictionary NAME=DIR` | Add an external data dictionary folder (`.ttl` files) | `--dictionary suite=../suite/.mission-control/dictionary` |

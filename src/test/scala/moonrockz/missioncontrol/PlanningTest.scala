@@ -282,6 +282,20 @@ class PlanningTest extends Test[Any]:
         assert(Files.readString(root.resolve(rules)) == source)
       }
     }
+    "existing access requirements stay unchanged unless the baseline contradicts itself" in {
+      copy { root =>
+        val permission = "demo:draft mc:allowsWithout demo:verifiedIdentity"
+        val restriction = "demo:draft mc:requires demo:verifiedIdentity"
+        edit(root, planning)(_.replace(permission, restriction))
+        val required = result(root)
+        assert(finding(required, 0, "draft")("prediction").str == "Unchanged")
+        assert(finding(required, 1, "draft")("prediction").str == "Unchanged")
+        edit(root, planning)(_ + s"\n$permission .\n")
+        val contradictory = result(root)
+        assert(finding(contradictory, 0, "draft")("prediction").str == "Unknown")
+        assert(finding(contradictory, 1, "draft")("prediction").str == "Unknown")
+      }
+    }
     "missing permissions and missing dependencies remain unknown for the affected user" in {
       copy { root =>
         edit(root, planning)(

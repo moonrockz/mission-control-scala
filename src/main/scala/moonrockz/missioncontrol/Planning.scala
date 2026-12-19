@@ -111,7 +111,7 @@ private object Planning:
           Some(s"Missing route declaration for ${id.iri}")
         else
           gapOnPath(id).orElse {
-            if !route && !allows then
+            if !route && !allows && !previous(id) then
               Some(s"Missing access rule for ${id.iri} without ${conditionId.iri}")
             else if allows && previous(id) then
               Some("Baseline both permits and requires the condition")
