@@ -17,11 +17,23 @@ object Render:
     (p.message +: p.candidates.map(s => s"  ${s.id.iri}  ${s.definition.getOrElse(s.label)}"))
       .mkString("\n")
 
-  private def item(s: Subject): Obj =
+  private[missioncontrol] def item(s: Subject, reviewKey: String = "reviewToReassess"): Obj =
     val data = identity(s)
+    s.trace.foreach { kind =>
+      data("trace") = kind match
+        case Trace.Requirement                                     => Obj("kind" -> "requirement")
+        case Trace.PlannedCheck                                    => Obj("kind" -> "plannedCheck")
+        case Trace.ImplementationClaim(revision, evidence, limits) =>
+          Obj(
+            "kind" -> "implementationClaim",
+            "revision" -> revision,
+            "evidenceRef" -> evidence,
+            "limits" -> limits.map(Str(_)).getOrElse(Null)
+          )
+    }
     data("source") = s.source.map(Str(_)).getOrElse(Null)
     data("route") = s.route
-    data("reviewToReassess") = s.review.map(i => Str(i.iri)).getOrElse(Null)
+    data(reviewKey) = s.review.map(i => Str(i.iri)).getOrElse(Null)
     data("roles") = Obj.from(Role.values.toVector.map { role =>
       role.toString -> Arr.from(s.roles.getOrElse(role, Vector.empty).map(i => Str(i.iri)))
     })
@@ -42,20 +54,23 @@ object Render:
         )
       case _ => None
 
+  private[missioncontrol] def path(steps: Vector[Dependency]): Arr =
+    Arr.from(
+      steps.map(e =>
+        Obj(
+          "subject" -> e.subject.iri,
+          "predicate" -> e.predicate.iri,
+          "prerequisite" -> e.prerequisite.iri,
+          "source" -> e.source
+        )
+      )
+    )
+
   def json(c: Comparison): String =
     val results = c.reports.map { r =>
       val effects = r.effects.map { effect =>
         val data = item(effect.subject)
-        data("path") = Arr.from(
-          effect.path.map(e =>
-            Obj(
-              "subject" -> e.subject.iri,
-              "predicate" -> e.predicate.iri,
-              "prerequisite" -> e.prerequisite.iri,
-              "source" -> e.source
-            )
-          )
-        )
+        data("path") = path(effect.path)
         data
       }
       Obj(
@@ -90,6 +105,14 @@ object Render:
     lines += "Potential impact from explicit dependencies. Results describe the baseline."
     def details(s: Subject): Unit =
       s.source.foreach(path => lines += s"    Source  $path")
+      s.trace.foreach {
+        case Trace.Requirement  => ()
+        case Trace.PlannedCheck =>
+          lines += "    Planned check. The plan records no observed outcome."
+        case Trace.ImplementationClaim(revision, evidence, limits) =>
+          lines += s"    Implementation claim at $revision  $evidence"
+          limits.foreach(v => lines += s"    Limits  $v")
+      }
       s.review.foreach(id => lines += s"    Review to reassess  ${id.iri}")
       if s.route then
         lines += s.observation.fold("    No observed result")(o =>
@@ -102,10 +125,15 @@ object Render:
       lines += s"\n${r.root.label}  <${r.root.id.iri}>"
       r.root.definition.foreach(v => lines += s"  $v")
       details(r.root)
+      val labels = (r.root +: r.effects.map(_.subject)).map(s => s.id -> s.label).toMap
       r.effects.foreach { effect =>
         val s = effect.subject
         lines += s"  ${s.label}  <${s.id.iri}>"
-        lines += "    " + (r.root.id.iri +: effect.path.map(_.subject.iri)).mkString(" -> ")
+        if s.trace.isDefined then
+          val edge = effect.path.last
+          val target = labels(edge.prerequisite)
+          lines += s"    ${s.label} ${edge.predicate.iri.stripPrefix(WorkspaceGraph.ns)} $target  (${edge.source})"
+        else lines += "    " + (r.root.id.iri +: effect.path.map(_.subject.iri)).mkString(" -> ")
         details(s)
       }
       if r.effects.isEmpty then lines += "  No declared dependents found."

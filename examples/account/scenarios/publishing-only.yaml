@@ -1,0 +1,6 @@
+id: publishing-only
+assumptions:
+  - A reader or author may have no verified external identity.
+  - Both publishing routes use the same publication rule.
+require: urn:demo:verifiedIdentity
+at: urn:demo:publish

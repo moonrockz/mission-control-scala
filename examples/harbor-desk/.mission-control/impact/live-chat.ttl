@@ -1,0 +1,13 @@
+@prefix hd: <https://moonrockz.github.io/examples/harbor-desk#> .
+@prefix mc: <https://moonrockz.github.io/mission-control#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+hd:firstReplyTime mc:depends-on hd:HumanAgent, hd:Bot .
+hd:firstHumanReplyTime mc:depends-on hd:HumanAgent .
+
+hd:waitReport rdfs:label "First reply report" ;
+    mc:depends-on hd:firstReplyTime .
+hd:premiumPromise rdfs:label "A person replies within five minutes on Premium" ;
+    mc:depends-on hd:firstHumanReplyTime .
+hd:pilotReview rdfs:label "Review the bot pilot" ;
+    mc:depends-on hd:waitReport, hd:premiumPromise .

@@ -1,6 +1,7 @@
 package moonrockz.missioncontrol
 
 import scala.collection.mutable
+import moonrockz.rdf.Dataset
 
 /** Stable RDF identity. Labels are only for display and interactive selection. */
 final case class Id(iri: String) derives CanEqual
@@ -13,6 +14,10 @@ enum Outcome:
 
 final case class Observation(outcome: Outcome, revision: String, evidence: Id)
 final case class Dependency(subject: Id, predicate: Id, prerequisite: Id, source: String)
+enum Trace:
+  case Requirement, PlannedCheck
+  case ImplementationClaim(revision: String, evidence: String, limits: Option[String])
+
 final case class Subject(
     id: Id,
     label: String,
@@ -21,7 +26,9 @@ final case class Subject(
     observation: Option[Observation] = None,
     review: Option[Id] = None,
     roles: Map[Role, Vector[Id]] = Map.empty,
-    source: Option[String] = None
+    source: Option[String] = None,
+    trace: Option[Trace] = None,
+    roleSources: Map[Role, Map[Id, Vector[String]]] = Map.empty
 )
 
 final case class Effect(subject: Subject, path: Vector[Dependency])
@@ -39,8 +46,10 @@ final case class Problem(message: String, candidates: Vector[Subject] = Vector.e
 /** Reverse traversal follows declared links only. It never equates matching labels. */
 final class Workspace(
     val baseline: String,
+    val dataset: Dataset,
     val subjects: Map[Id, Subject],
     edges: Vector[Dependency],
+    dependencyPredicates: Set[Id],
     gaps: Vector[Gap]
 ):
   private val dependents = edges.distinct
@@ -50,6 +59,20 @@ final class Workspace(
       _.sortBy(e => (e.subject.iri, e.predicate.iri, e.source))
     )
     .toMap
+
+  private lazy val requirements = edges
+    .filter(e => dependencyPredicates(e.predicate))
+    .groupMap(_.subject)(_.prerequisite)
+
+  // A prior result depends on every prerequisite, including paths outside the shortest explanation.
+  private[missioncontrol] def prerequisites(subject: Id): Set[Id] =
+    val seen = mutable.Set(subject)
+    val queue = mutable.Queue(subject)
+    while queue.nonEmpty do
+      requirements.getOrElse(queue.dequeue(), Vector.empty).foreach { id =>
+        if seen.add(id) then queue.enqueue(id)
+      }
+    seen.toSet
 
   private def resolve(term: String): Either[Problem, Subject] =
     subjects.get(Id(term)) match
@@ -70,7 +93,11 @@ final class Workspace(
       }
       .map(Comparison(baseline, _))
 
-  private def trace(root: Subject): Report =
+  /** Only actual prerequisites propagate a condition. Test coverage and evidence links do not. */
+  private[missioncontrol] def conditionScope(root: Subject): Report =
+    trace(root, edge => dependencyPredicates.contains(edge.predicate))
+
+  private def trace(root: Subject, follow: Dependency => Boolean = _ => true): Report =
     // Enqueue each IRI once. A sorted breadth-first walk selects one reproducible
     // shortest explanation even in a cyclic graph with multiple routes.
     val firstVisit = mutable.Set(root.id)
@@ -79,7 +106,7 @@ final class Workspace(
     while queue.nonEmpty do
       val (id, prefix) = queue.dequeue()
       dependents.getOrElse(id, Vector.empty).foreach { edge =>
-        if firstVisit.add(edge.subject) then
+        if follow(edge) && firstVisit.add(edge.subject) then
           val path = prefix :+ edge
           effects += Effect(subjects(edge.subject), path)
           queue.enqueue((edge.subject, path))

@@ -1,0 +1,23 @@
+@prefix hd: <https://moonrockz.github.io/examples/harbor-desk#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+
+hd:SupportAgent a rdfs:Class ;
+    skos:prefLabel "Support agent"@en ;
+    skos:definition "A person or bot that replies to a customer in a support chat."@en .
+
+hd:HumanAgent rdfs:subClassOf hd:SupportAgent ;
+    skos:prefLabel "Human agent"@en ;
+    skos:definition "A person who sends the reply, even if AI helped draft it."@en .
+
+hd:Bot rdfs:subClassOf hd:SupportAgent ;
+    skos:prefLabel "Bot"@en ;
+    skos:definition "An AI agent that sends replies directly to customers."@en .
+
+hd:firstReplyTime a skos:Concept ;
+    skos:prefLabel "First reply time"@en ;
+    skos:definition "Time from the customer's opening message to the first reply sent by a person or bot. An unsent draft does not count."@en .
+
+hd:firstHumanReplyTime a skos:Concept ;
+    skos:prefLabel "First human reply time"@en ;
+    skos:definition "Time from the customer's opening message to the first reply sent by a person. A bot reply or transfer never resets the clock."@en .
