@@ -115,12 +115,12 @@ object Main extends CommandsEntryPoint:
         case List(folder, concept) =>
           resolveWorkspace(folder, options) match
             case Left(problem) => errorOutput(problem, 2, json)
-            case Right(ws) =>
+            case Right(ws)     =>
               WorkspaceReader.read(ws).map {
-                case Left(problem) => errorOutput(problem, 1, json)
+                case Left(problem)    => errorOutput(problem, 1, json)
                 case Right(workspace) =>
                   workspace.compare(Vector(concept)) match
-                    case Left(problem) => errorOutput(problem, 2, json)
+                    case Left(problem)     => errorOutput(problem, 2, json)
                     case Right(comparison) =>
                       Output(0, if json then Render.json(comparison) else Render.text(comparison))
               }
@@ -137,12 +137,12 @@ object Main extends CommandsEntryPoint:
         case List(folder, first, second) =>
           resolveWorkspace(folder, options) match
             case Left(problem) => errorOutput(problem, 2, json)
-            case Right(ws) =>
+            case Right(ws)     =>
               WorkspaceReader.read(ws).map {
-                case Left(problem) => errorOutput(problem, 1, json)
+                case Left(problem)    => errorOutput(problem, 1, json)
                 case Right(workspace) =>
                   workspace.compare(Vector(first, second)) match
-                    case Left(problem) => errorOutput(problem, 2, json)
+                    case Left(problem)     => errorOutput(problem, 2, json)
                     case Right(comparison) =>
                       Output(0, if json then Render.json(comparison) else Render.text(comparison))
               }
@@ -159,13 +159,13 @@ object Main extends CommandsEntryPoint:
         case List(folder, first, second) =>
           resolveWorkspace(folder, options) match
             case Left(problem) => errorOutput(problem, 2, json)
-            case Right(ws) =>
+            case Right(ws)     =>
               try
                 ScenarioReader
                   .compare(Path.of(first), Path.of(second))(WorkspaceReader.read(ws))
                   .map {
                     case Left(problem) => errorOutput(problem, 1, json)
-                    case Right(plan) =>
+                    case Right(plan)   =>
                       Output(0, if json then PlanRender.json(plan) else PlanRender.text(plan))
                   }
               catch case e: InvalidPathException => errorOutput(Problem(e.getMessage), 2, json)
@@ -182,7 +182,7 @@ object Main extends CommandsEntryPoint:
         case List(folder, first, second, directory) =>
           resolveWorkspace(folder, options) match
             case Left(problem) => errorOutput(problem, 2, json)
-            case Right(ws) =>
+            case Right(ws)     =>
               runHistory(
                 json, {
                   val store = Path.of(directory)
@@ -237,7 +237,7 @@ object Main extends CommandsEntryPoint:
               case Some(root) =>
                 resolveWorkspace(root, options.sources) match
                   case Left(problem) => errorOutput(problem, 2, json)
-                  case Right(ws) =>
+                  case Right(ws)     =>
                     runHistory(
                       json,
                       GapView.inspect(
@@ -274,7 +274,7 @@ object Main extends CommandsEntryPoint:
         case List(folder, directory) =>
           resolveWorkspace(folder, options) match
             case Left(problem) => errorOutput(problem, 2, json)
-            case Right(ws) =>
+            case Right(ws)     =>
               runHistory(json, ForecastHistory.reassess(ws, Path.of(directory), json))
         case _ =>
           errorOutput(Problem(help.usage), 2, json)
@@ -293,11 +293,11 @@ object Main extends CommandsEntryPoint:
       case List("help", cmdName) =>
         missionCommands.find(_.names.contains(List(cmdName))) match
           case Some(cmd) => Output(0, cmd.help.help)
-          case None => errorOutput(Problem(s"Unknown command: $cmdName"), 2, json = false)
+          case None      => errorOutput(Problem(s"Unknown command: $cmdName"), 2, json = false)
       case cmdName :: rest =>
         missionCommands.find(_.names.contains(List(cmdName))) match
           case Some(cmd) => cmd.executeArgs(rest)
-          case None =>
+          case None      =>
             errorOutput(
               Problem(s"Unknown command: $cmdName\n${help.help()}"),
               2,
